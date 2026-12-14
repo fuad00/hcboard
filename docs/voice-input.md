@@ -1,4 +1,4 @@
-# Speech recognition in iKeyboard 5.6.0 beta
+# Speech recognition in iKeyboard 5.6.0
 
 ## Engine selection
 
@@ -44,5 +44,9 @@ JVM tests cover settings defaults, model routing, invalid files including matchi
 ```sh
 ./gradlew :app:testDebugUnitTest :app:checkDependencyLicences :app:lintDebug :app:assembleDebug
 ```
+
+### Physical ARM64 Fold smoke test
+
+Installed the debug APK over 5.5.0 and verified both private model checksums. A separate Android test process loaded the ARM64 library extracted from the APK and processed the same synthetic samples. English Q8_0 took 3.07 seconds for 8.58 seconds of audio and peaked at 1,179 MiB RSS. Russian Q8_0 took 0.24 seconds for 3.35 seconds of audio and peaked at 393 MiB RSS. RSS after close was about 131 and 130 MiB respectively. Both outputs preserved the technical names listed above. These measurements include model opening and exclude microphone capture, editor rendering and typing latency.
 
 Remaining checks include physical microphone performance, x86-64 runtime, background thermal pressure, third-party editors with unusual composition handling and accuracy on a varied human speech corpus.
