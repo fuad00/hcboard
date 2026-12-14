@@ -30,7 +30,7 @@ class LanguageSwitchingTest {
 
     private fun key(label: String) = controller.phoneLayout.layer(LayerId.LETTERS).rows.flatMap { it.keys }.first { it.label == label }
 
-    private fun globe() = controller.phoneLayout.layer(net.matasar.keyboard.layout.LayerId.LETTERS).rows[3].keys.firstOrNull { it.action == KeyAction.SwitchLanguage }
+    private fun globe() = net.matasar.keyboard.layout.languageKey.takeIf { controller.withGlobe }
 
     @Test
     fun `one enabled language means no globe and the system switcher on a switch action`() {

@@ -18,6 +18,7 @@ fun KeyIcon.drawable(): Int = when (this) {
     KeyIcon.UNDO -> R.drawable.ic_undo
     KeyIcon.REDO -> R.drawable.ic_redo
     KeyIcon.KEYBOARD_HIDE -> R.drawable.ic_keyboard_hide
+    KeyIcon.EMOJI -> R.drawable.ic_emoji
     KeyIcon.GLOBE -> R.drawable.ic_globe
     KeyIcon.SEARCH -> R.drawable.ic_search
     KeyIcon.SEND -> R.drawable.ic_send

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">hcboard</string>
-    <string name="ime_label">hcboard</string>
+    <string name="app_name">HCBoard Fold</string>
+    <string name="ime_label">HCBoard Fold</string>
     <!-- Subtype names in Android's keyboard list: each language in its own script. -->
     <string name="subtype_en_US" translatable="false">English</string>
     <string name="subtype_uk" translatable="false">Українська</string>
@@ -38,7 +38,7 @@
     <string name="enable_open_settings">Open settings</string>
     <string name="enable_privacy_policy">Privacy policy</string>
 
-    <string name="settings_title">hcboard settings</string>
+    <string name="settings_title">HCBoard Fold settings</string>
     <string name="settings_section_look">Look</string>
     <string name="settings_section_feel">Feel</string>
     <string name="settings_section_wide">Wide keyboard</string>
@@ -192,7 +192,7 @@
     <string name="languages_globe_side">Globe position</string>
     <string name="languages_globe_side_left">Left</string>
     <string name="languages_globe_side_right">Right</string>
-    <string name="languages_globe_side_hint">Left puts the globe beside 123, as on an iPhone; Right puts it beside return. On the phone keyboard only: the wide keyboard keeps the globe where it is. Switch a second language on to choose.</string>
+    <string name="languages_globe_side_hint">Choose which side of the lower bar switches languages. The microphone sits on the opposite side.</string>
     <string name="languages_globe_tap">Globe key</string>
     <string name="languages_globe_tap_last_used">Last used</string>
     <string name="languages_globe_tap_next">Next language</string>
@@ -280,4 +280,5 @@
     <string name="a11y_state_locked">Locked</string>
     <!-- Announced when the letters come up; the argument is the language's own name. -->
     <string name="a11y_layer_letters">Letters, %1$s</string>
+    <string name="a11y_emoji">Emoji</string>
 </resources>

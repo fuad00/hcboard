@@ -274,7 +274,7 @@ android {
     compileSdk = libs.versions.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "net.matasar.keyboard"
+        applicationId = "net.matasar.keyboard.fold"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 9
@@ -355,6 +355,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.autofill)
+    implementation("androidx.emoji2:emoji2-emojipicker:1.6.0") { exclude(group = "org.checkerframework", module = "checker-qual") }
     implementation(libs.androidx.window)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)

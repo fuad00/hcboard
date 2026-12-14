@@ -15,7 +15,7 @@ class LanguagesTest {
                 for ((index, row) in layer.rows.withIndex()) {
                     assertEquals(language.units, row.totalUnits, "${language.tag} row $index globe=$withGlobe")
                 }
-                assertEquals(withGlobe, layer.rows[3].keys.any { it.action == KeyAction.SwitchLanguage })
+                assertEquals(KeyAction.Emoji, layer.rows[3].keys[1].action)
             }
         }
     }

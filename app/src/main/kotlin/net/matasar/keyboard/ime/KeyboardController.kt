@@ -98,6 +98,7 @@ class KeyboardController(
     private var globeTapsInARow by mutableStateOf(false)
 
     /** Whether the language picker sheet is open. */
+    var emojiOpen by mutableStateOf(false)
     var languageSheetOpen: Boolean by mutableStateOf(false)
 
     /** The globe key exists only when there is something to switch to. */
@@ -136,6 +137,7 @@ class KeyboardController(
         get() = Languages.all.filter { it.tag in enabledLanguages }.ifEmpty { listOf(Languages.english) }
 
     fun switchLanguage(to: Language) {
+        emojiOpen = false
         languageSheetOpen = false
         // Android echoes each switch back as a subtype change to the same language: that must not end a run of globe taps.
         if (to == language) return
@@ -453,6 +455,7 @@ class KeyboardController(
 
     /** The keyboard went away: the next time it shows, the strip is folded and offers nothing to add. */
     fun onKeyboardHidden() {
+        emojiOpen = false
         toolbarExpanded = false
         wordToAdd = null
         dispatcher.fieldLeft(fieldPackage)
@@ -638,6 +641,7 @@ class KeyboardController(
         managerSheetOpen = false
         macroSheetOpen = false
         settingsSheetOpen = false
+        emojiOpen = false
         languageSheetOpen = false
         clearCandidates()
         declined.clear()
@@ -695,6 +699,7 @@ class KeyboardController(
     }
 
     private fun closeToolbarSheets() {
+        emojiOpen = false
         managerSheetOpen = false
         macroSheetOpen = false
         settingsSheetOpen = false
@@ -904,6 +909,7 @@ class KeyboardController(
                 afterKey()
             }
             is KeyAction.Modifier -> onModifierTap(action.modifier)
+            KeyAction.Emoji -> emojiOpen = !emojiOpen
             KeyAction.HideKeyboard -> systemActions?.hideKeyboard()
             // With one language enabled the globe is absent; a switch action then goes to the system switcher.
             KeyAction.SwitchLanguage -> {
@@ -1233,7 +1239,7 @@ class KeyboardController(
         val text = when (val action = key.action) {
             is KeyAction.Letter -> if (letterUpper) action.upper else action.lower
             is KeyAction.Text -> if (shiftActive && action.shifted != null) action.shifted else action.text
-            is KeyAction.SwitchLayer, KeyAction.Shift, KeyAction.CapsLock, KeyAction.SwitchLanguage -> {
+            is KeyAction.SwitchLayer, KeyAction.Shift, KeyAction.CapsLock, KeyAction.Emoji, KeyAction.SwitchLanguage -> {
                 perform(key, key.action)
                 phantomEnd = owed
                 return
