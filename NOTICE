@@ -41,8 +41,8 @@ This product also includes data under the Creative Commons Attribution 4.0 licen
   The list was filtered and truncated by scripts/build-wordlist.py and merged with the project's
   own everyday-word overlay (scripts/wordlists/uk-everyday.tsv, Apache-2.0).
 
-Offline speech recognition uses transcribe.cpp (handy-computer/transcribe.cpp,
-fcdf11ce393741db1bf7a84c9d3b6d74c6684866) and its bundled libraries.
+Offline speech recognition uses transcribe.cpp (anomalyco/transcribe.cpp,
+e5570b1e4584eacfb075d245366dc22a940e0f6e) and its bundled libraries.
 Model weights are imported separately by the user.
 
 LICENSE

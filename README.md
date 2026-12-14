@@ -6,15 +6,51 @@ This fork installs alongside hcboard as `net.matasar.keyboard.fold`. Build with
 `./gradlew :app:assembleDebug` and enable **iKeyboard** in Android keyboard settings.
 The badges, downloads and screenshots in the original guide below refer to upstream hcboard.
 
-## Offline Russian dictation
+## Offline dictation in English and Russian
 
-1. Download [GigaAM-Dev-Q8_0.gguf](https://huggingface.co/alesha-pro/GigaAM-Dev-GGUF/resolve/102584fc3d286fb9bbfdffdec223141fe8000a2f/GigaAM-Dev-Q8_0.gguf) on the phone. Only this 255 MB version passes the SHA-256 check.
-2. Choose **GigaAM-Dev · Russian offline** in keyboard settings if you previously selected an external voice keyboard. Tap the microphone, pick the file and allow microphone access. You can delete the downloaded file after import.
-3. Tap the mic again to speak. Tap the check mark to insert the transcript, or the cross to discard it. Recording continues until you stop it or leave the field. There is no fixed time limit.
+A tap on the microphone starts a local session. **Automatic** follows the keyboard layout at that moment. English selects Parakeet Unified English. Russian and other layouts keep the previous GigaAM-Dev default. To dictate English while typing in Russian, choose **English** under **Settings → Voice input → Dictation language**. The choice stays fixed until the recording ends.
 
-The model handles Russian speech with English technical terms. Spoken commands such as “запятая” and “точка” become punctuation, even when meant literally. Live dictation is on by default. A draft appears in the focused editor and changes as more speech arrives. For selected text and terminals the keyboard previews the latest words in its own bar. Turn off **Live dictation** under **Feel** to send only the final transcript to the editor. Long recordings are split near pauses. Words at a split may need correction. The keyboard stays visible. External voice keyboards remain selectable and have their own privacy policies.
+### Install a model
 
-Builds target ARM64 and x86-64 with NDK 28.2.13676358 and CMake 3.31.6. CMake fetches a pinned, checksum-verified [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) archive at build time. The APK contains no model weights.
+1. Open **Settings → Voice input**. Enable the microphone button, select **On-device speech recognition** and open **Manage models**.
+2. Download one or both languages through your browser. The APK contains no weights and requests no internet permission. Read the model licence before downloading.
+
+| Language | Model and file | Size | Use |
+| --- | --- | ---: | --- |
+| English | [Parakeet Unified EN 0.6B Q8_0](https://huggingface.co/handy-computer/parakeet-unified-en-0.6b-gguf/resolve/843b1b175ace04f5a89d379c79e2518c0d065b25/parakeet-unified-en-0.6b-Q8_0.gguf) | 731 MB | Recommended for speed |
+| English | [Parakeet Unified EN 0.6B Q5_K_M](https://huggingface.co/handy-computer/parakeet-unified-en-0.6b-gguf/resolve/843b1b175ace04f5a89d379c79e2518c0d065b25/parakeet-unified-en-0.6b-Q5_K_M.gguf) | 541 MB | Smaller English alternative |
+| Russian | [GigaAM-Dev v4 Q8_0](https://huggingface.co/alesha-pro/GigaAM-Dev-GGUF/resolve/102584fc3d286fb9bbfdffdec223141fe8000a2f/GigaAM-Dev-Q8_0.gguf) | 255 MB | Russian with English technical terms |
+
+3. Tap **Import** on the matching card, choose the GGUF in Android's file picker and allow microphone access. Keep enough space for the download and the private copy. After SHA-256 verification, the downloaded file can be deleted.
+4. **Replace** switches English quantizations or reinstalls the selected model. A failed check leaves the previous copy intact. **Delete** removes only that language. The existing Russian model from 5.5.0 is reused. A missing model opens setup and never triggers cloud transcription.
+
+### Dictate
+
+Tap the microphone and wait for the listening indicator. The bar shows the active language and model. Tap the check mark to confirm or the cross to discard the current draft. Recording continues across internal audio windows until stopped or cancelled. Long stretches without pauses may produce errors near a split.
+
+**Live dictation** shows drafts in the active app, which may read them before confirmation. Turn it off to send only the confirmed text. Terminals and selected text use a keyboard preview. Password fields and editors opting out of voice input hide the mic. Russian punctuation commands such as “запятая” and “точка” still apply. External voice keyboards remain an explicit choice and have their own privacy policies.
+
+### Vocabulary
+
+- **My vocabulary** stores preferred spellings. Add one variant per line. Tap a saved entry to edit or delete it. A distinctive variant like “acme database” is safer than a common word like “base”.
+- **Developer vocabulary** enables built-in names including GitHub Actions, Kotlin, Claude Code and PostgreSQL. Personal entries take precedence.
+- **Vocabulary help** enables Parakeet's native English contextual biasing. Final recognition can revise earlier words. Exact spelling and alias corrections still work in both languages when biasing is off. GigaAM-Dev uses those corrections without native hotwords.
+- **Export** writes personal terms to JSON. **Import** validates the file and asks before replacing the personal list. Use up to 200 entries, 8 aliases per entry, 2–80 characters per spelling and a maximum file size of 512 KiB. Names and aliases must be unique ignoring case.
+
+```json
+[
+  { "term": "AcmeDB", "aliases": ["acme database", "акми база"] },
+  { "term": "Project Atlas" }
+]
+```
+
+### Credits and licences
+
+Thanks to [Yevhen Matasar](https://github.com/matasarei/hcboard) for hcboard, [Hex](https://github.com/anomalyco/hex) for the vocabulary and streaming reference, [transcribe.cpp](https://github.com/anomalyco/transcribe.cpp/tree/e5570b1e4584eacfb075d245366dc22a940e0f6e) and [Handy Computer](https://huggingface.co/handy-computer/parakeet-unified-en-0.6b-gguf) for the runtime and GGUF conversions. Thanks to [NVIDIA](https://huggingface.co/nvidia/parakeet-unified-en-0.6b) for Parakeet, [ai-sage](https://huggingface.co/ai-sage/GigaAM-v4) for GigaAM and [alesha-pro](https://huggingface.co/alesha-pro/GigaAM-Dev-GGUF) for the developer fine-tune.
+
+iKeyboard uses Apache-2.0. The native runtime and its bundled dependencies carry MIT notices in [NOTICE](NOTICE). The separately downloaded weights have their own terms. Parakeet uses the [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/). GigaAM-Dev is published under MIT.
+
+Builds target ARM64 and x86-64 using NDK 28.2.13676358 and CMake 3.31.6. CMake fetches the pinned engine source archive and verifies its hash. See [speech implementation and testing](docs/voice-input.md) for the pin, measurements and limitations.
 
 ## Fold layout
 
@@ -140,8 +176,7 @@ from the password manager you already use, and the keyboard never shows or keeps
   under the theme.
 - **A toolbar that stays out of the way:** the gear (Developer mode, the number row and Settings,
   the same sheet on every board, with the phone-only switches dimmed on a wide one), your password
-  manager and your macros on the left; the microphone (when a voice keyboard such as Google voice
-  typing is enabled; Settings picks which one when you have several, or turns the button off),
+  manager and your macros on the left; the optional microphone for local or external dictation,
   paste and hide on the right. On a phone the left buttons fold behind a › until you tap it, and
   fold again when the keyboard hides (turn on Always show toolbar buttons, in Settings or the
   gear's sheet, to keep them); wide screens always show them. While you type a word, its

@@ -18,6 +18,7 @@ import net.matasar.keyboard.layout.PortugueseSpelling
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
+import net.matasar.keyboard.ime.VoiceLanguage
 
 @Serializable
 enum class ThemeChoice { SYSTEM, LIGHT, DARK, BLACK }
@@ -51,6 +52,9 @@ data class Settings(
     val foldToolbar: Boolean = true,
     /** Whether the keyboard shows the microphone. */
     val voiceInput: Boolean = true,
+    val developerTerms: Boolean = true,
+    val vocabularyHelp: Boolean = true,
+    val voiceLanguage: VoiceLanguage = VoiceLanguage.AUTOMATIC,
     val liveDictation: Boolean = true,
     /** The keyboard the mic hands off to, by input method id; null uses local dictation. */
     val voiceKeyboard: String? = null,
@@ -193,6 +197,9 @@ class Prefs(private val context: Context) {
             previews = p[PREVIEWS] ?: true,
             foldToolbar = p[FOLD_TOOLBAR] ?: true,
             voiceInput = p[VOICE_INPUT] ?: true,
+            developerTerms = p[DEVELOPER_TERMS] ?: true,
+            vocabularyHelp = p[VOCABULARY_HELP] ?: true,
+            voiceLanguage = VoiceLanguage.entries.find { it.name == p[VOICE_LANGUAGE] } ?: VoiceLanguage.AUTOMATIC,
             liveDictation = p[LIVE_DICTATION] ?: true,
             voiceKeyboard = p[VOICE_KEYBOARD],
             theme = p[THEME]?.let { runCatching { ThemeChoice.valueOf(it) }.getOrNull() } ?: ThemeChoice.SYSTEM,
@@ -230,6 +237,9 @@ class Prefs(private val context: Context) {
     suspend fun setNumberRow(value: Boolean) = context.dataStore.edit { it[NUMBER_ROW] = value }
     suspend fun setPreviews(value: Boolean) = context.dataStore.edit { it[PREVIEWS] = value }
     suspend fun setFoldToolbar(value: Boolean) = context.dataStore.edit { it[FOLD_TOOLBAR] = value }
+    suspend fun setDeveloperTerms(value: Boolean) = context.dataStore.edit { it[DEVELOPER_TERMS] = value }
+    suspend fun setVocabularyHelp(value: Boolean) = context.dataStore.edit { it[VOCABULARY_HELP] = value }
+    suspend fun setVoiceLanguage(value: VoiceLanguage) = context.dataStore.edit { it[VOICE_LANGUAGE] = value.name }
     suspend fun setLiveDictation(value: Boolean) = context.dataStore.edit { it[LIVE_DICTATION] = value }
     suspend fun setVoiceInput(value: Boolean) = context.dataStore.edit { it[VOICE_INPUT] = value }
     suspend fun setVoiceKeyboard(imeId: String?) = context.dataStore.edit { if (imeId == null) it.remove(VOICE_KEYBOARD) else it[VOICE_KEYBOARD] = imeId }
@@ -272,6 +282,9 @@ class Prefs(private val context: Context) {
             p[PREVIEWS] = s.previews
             p[FOLD_TOOLBAR] = s.foldToolbar
             p[VOICE_INPUT] = s.voiceInput
+            p[DEVELOPER_TERMS] = s.developerTerms
+            p[VOCABULARY_HELP] = s.vocabularyHelp
+            p[VOICE_LANGUAGE] = s.voiceLanguage.name
             p[LIVE_DICTATION] = s.liveDictation
             if (s.voiceKeyboard == null) p.remove(VOICE_KEYBOARD) else p[VOICE_KEYBOARD] = s.voiceKeyboard
             p[THEME] = s.theme.name
@@ -340,6 +353,9 @@ class Prefs(private val context: Context) {
         val NUMBER_ROW = booleanPreferencesKey("number_row")
         val PREVIEWS = booleanPreferencesKey("previews")
         val FOLD_TOOLBAR = booleanPreferencesKey("fold_toolbar")
+        val DEVELOPER_TERMS = booleanPreferencesKey("developer_terms")
+        val VOCABULARY_HELP = booleanPreferencesKey("vocabulary_help")
+        val VOICE_LANGUAGE = stringPreferencesKey("voice_language")
         val LIVE_DICTATION = booleanPreferencesKey("live_dictation")
         val VOICE_INPUT = booleanPreferencesKey("voice_input")
         val VOICE_KEYBOARD = stringPreferencesKey("voice_keyboard")

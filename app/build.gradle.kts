@@ -284,10 +284,10 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         externalNativeBuild.cmake {
-            arguments += listOf("-DANDROID_STL=c++_static")
+            arguments += listOf("-DANDROID_STL=c++_static", "-DGGML_NATIVE=OFF")
         }
-        versionCode = 15
-        versionName = "5.5.0"
+        versionCode = 17
+        versionName = "5.6.0"
         // The commit a build came from, for the diagnostics on the settings screen. CI sets
         // HCBOARD_COMMIT (a pull request's head, not GitHub's merge commit); anything that is not
         // a full hash, including no variable at all, reads "local build". Checked, because it is
