@@ -127,9 +127,14 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
 
     private var portugueseSpelling = PortugueseSpelling.PORTUGAL
 
-    /** The voice keyboard picked in settings, or null for local GigaAM-Dev. */
+    /** The voice keyboard picked in settings, or null for offline speech. */
     private var preferredVoiceKeyboard: String? = null
     private var liveDictation = true
+    private var voiceLanguage = VoiceLanguage.AUTOMATIC
+    private var developerTerms = true
+    private var vocabularyHelp = true
+    private val modelFiles by lazy { ModelFiles(noBackupFilesDir) }
+    private var preparing: kotlinx.coroutines.Job? = null
     private var voiceEditor: android.view.inputmethod.InputConnection? = null
     private var inlineDraft = false
     private var composing = false
@@ -178,6 +183,8 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
     }
 
     override fun cancelDictation() {
+        preparing?.cancel()
+        preparing = null
         dictation.cancel()
         clearDraft(discard = true)
     }
@@ -319,6 +326,9 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
                 controller.bulgarianLayout = settings.bulgarianLayout
                 controller.globeSide = settings.globeSide
                 if (!settings.voiceInput || preferredVoiceKeyboard != settings.voiceKeyboard) cancelDictation()
+                voiceLanguage = settings.voiceLanguage
+                developerTerms = settings.developerTerms
+                vocabularyHelp = settings.vocabularyHelp
                 liveDictation = settings.liveDictation
                 controller.voiceInputEnabled = settings.voiceInput
                 preferredVoiceKeyboard = settings.voiceKeyboard
@@ -899,17 +909,35 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
     override fun startVoiceInput() {
         if (!controller.showVoiceKey) return
         if (preferredVoiceKeyboard == null) {
-            if (!voiceModel.isFile || !micGranted) {
-                startActivity(Intent(this, VoiceSetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } else {
-                if (voiceEditor == null) {
-                    val editor = currentInputConnection ?: return
-                    val info = currentInputEditorInfo ?: return
-                    voiceEditor = editor
-                    inlineDraft = liveDictation && fieldKindOf(info.inputType) == FieldKind.TEXT &&
-                        editor.getSelectedText(0).isNullOrEmpty()
+            if (voiceEditor != null) {
+                dictation.stopRecording()
+                return
+            }
+            if (preparing?.isActive == true) return
+            val editor = currentInputConnection ?: return
+            val info = currentInputEditorInfo ?: return
+            val model = voiceLanguage.resolve(controller.language.tag)
+            val request = VoiceRequest(model, liveDictation, developerTerms, vocabularyHelp)
+            controller.voiceLabel = model.label
+            controller.dictationState = DictationState.PREPARING
+            preparing = lifecycleScope.launch {
+                val valid = withContext(Dispatchers.IO) {
+                    try { modelFiles.verify(model) != null } catch (_: java.io.IOException) { false }
                 }
-                dictation.toggle(liveDictation)
+                if (!controller.showVoiceKey || !isInputViewShown || editor !== currentInputConnection) {
+                    cancelDictation()
+                    return@launch
+                }
+                if (!valid || !micGranted) {
+                    controller.dictationState = DictationState.IDLE
+                    startActivity(VoiceSetupActivity.intent(this@KeyboardService, model, needsFile = !valid)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    return@launch
+                }
+                voiceEditor = editor
+                inlineDraft = request.live && fieldKindOf(info.inputType) == FieldKind.TEXT &&
+                    editor.getSelectedText(0).isNullOrEmpty()
+                dictation.start(request)
             }
             return
         }

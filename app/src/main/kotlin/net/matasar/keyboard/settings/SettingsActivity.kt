@@ -193,6 +193,7 @@ private fun SettingsScreen(settings: Settings, prefs: Prefs) {
         SwitchRow(stringResource(R.string.settings_double_space_period), settings.doubleSpacePeriod) { scope.launch { prefs.setDoubleSpacePeriod(it) } }
         // The stored setting is whether the phone strip folds; the switch asks the opposite, which is what people look for.
         SwitchRow(stringResource(R.string.settings_always_show_toolbar), !settings.foldToolbar) { scope.launch { prefs.setFoldToolbar(!it) } }
+        Section(stringResource(R.string.speech_title))
         SwitchRow(stringResource(R.string.settings_voice_input), settings.voiceInput) { scope.launch { prefs.setVoiceInput(it) } }
         if (settings.voiceInput) {
             if (settings.voiceKeyboard == null) {
@@ -200,6 +201,7 @@ private fun SettingsScreen(settings: Settings, prefs: Prefs) {
                     scope.launch { prefs.setLiveDictation(it) }
                 }
                 Hint(stringResource(R.string.voice_live_hint))
+                SpeechSettings(settings, prefs)
             }
             VoiceKeyboardPicker(settings.voiceKeyboard) { scope.launch { prefs.setVoiceKeyboard(it) } }
         }
@@ -369,11 +371,6 @@ private fun VoiceKeyboardPicker(selected: String?, onPick: (String?) -> Unit) {
 
     Text(stringResource(R.string.settings_voice_keyboard), style = MaterialTheme.typography.bodyLarge)
     RadioRow(stringResource(R.string.voice_local), selected == null) { onPick(null) }
-    if (selected == null) {
-        OutlinedButton(onClick = {
-            context.startActivity(Intent(context, net.matasar.keyboard.ime.VoiceSetupActivity::class.java))
-        }) { Text(stringResource(R.string.voice_setup)) }
-    }
     keyboards.forEach { keyboard ->
         RadioRow(keyboard.label, selected == keyboard.imeId) { onPick(keyboard.imeId) }
     }

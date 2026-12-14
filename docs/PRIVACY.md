@@ -2,7 +2,9 @@
 
 ## iKeyboard dictation
 
-Local dictation requests microphone access during setup. Only a tap on the microphone starts capturing audio. Audio is processed on the device in short windows held in memory. Recording ends when you stop or cancel it, close the keyboard or change fields. iKeyboard does not save recordings or transcripts. With Live dictation enabled, the focused app can read and store intermediate drafts. Cancelling asks the editor to remove the active draft but cannot retract text the app has already read or committed. Disable Live dictation to share only the confirmed text. Pending recognition is discarded when the field changes. The imported model stays in private storage excluded from backup.
+Local dictation requests microphone access during setup. Only a tap on the microphone starts capturing audio. Audio is processed on the device in short windows held in memory. Recording ends when you stop or cancel it, close the keyboard or change fields. iKeyboard does not save recordings or transcripts. With Live dictation enabled, the focused app can read and store intermediate drafts. Cancelling asks the editor to remove the active draft but cannot retract text the app has already read or committed. Disable Live dictation to share only the confirmed text. Pending recognition is discarded when the field changes. Models and personal vocabulary stay in private storage excluded from Android backup. The app processes one model at a time. No screen content, clipboard text or surrounding document is sent to the speech decoder as vocabulary. The recording and transcript are never written to diagnostic logs.
+
+Download buttons open an external browser. The browser and download host can see the requested model URL. Import uses the system document picker. An exported vocabulary is a readable JSON file, so choose a trusted location. Cloud-backed file providers can sync files you choose to store there.
 
 Selecting an external voice keyboard hands control to that keyboard. Its own policy applies.
 

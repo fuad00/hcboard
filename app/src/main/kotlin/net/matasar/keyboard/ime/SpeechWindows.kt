@@ -62,3 +62,35 @@ internal class SpeechTranscript {
 
     fun result(): String = spokenPunctuation(complete.toString())
 }
+
+/** Unique PCM blocks for the native decoder. Bound rescoring history while
+ * keeping the recording alive across stream boundaries. */
+internal class StreamingBlocks {
+    private val block = FloatArray(FRAME * 4)
+    private var used = 0
+    private var duration = 0
+    private var quiet = 0
+
+    fun add(frame: FloatArray, n: Int): SpeechWindow? {
+        require(n in 1..FRAME)
+        frame.copyInto(block, used, 0, n)
+        used += n
+        duration += n
+        var power = 0f
+        for (i in 0 until n) power += frame[i] * frame[i]
+        quiet = if (power / n < 0.000025f) quiet + n else 0
+        if (duration >= AUDIO_RATE * 60 || (duration >= AUDIO_RATE * 12 && quiet >= AUDIO_RATE / 2))
+            return finish()
+        if (used + FRAME <= block.size) return null
+        return SpeechWindow(block.copyOf(used), false).also { used = 0 }
+    }
+
+    fun finish(): SpeechWindow? {
+        if (duration == 0) return null
+        val packet = SpeechWindow(block.copyOf(used), true)
+        used = 0
+        duration = 0
+        quiet = 0
+        return packet
+    }
+}

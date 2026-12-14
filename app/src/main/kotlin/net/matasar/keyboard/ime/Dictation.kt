@@ -6,25 +6,41 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-internal object GigaAm {
+internal object SpeechEngine {
     init { System.loadLibrary("hcvoice") }
     external fun open(path: String): Boolean
     external fun decode(samples: FloatArray): ByteArray?
+    external fun begin(terms: Array<ByteArray>, aliases: Array<ByteArray>, owners: IntArray): Boolean
+    external fun feed(samples: FloatArray, finish: Boolean): ByteArray?
     external fun close()
 }
 
-internal val Context.voiceModel get() = File(noBackupFilesDir, "GigaAM-Dev-Q8_0.gguf")
+internal data class VoiceRequest(
+    val model: VoiceModel,
+    val live: Boolean,
+    val developer: Boolean,
+    val vocabularyHelp: Boolean,
+)
+
+private class StreamBias(vocabulary: Vocabulary, enabled: Boolean) {
+    private val entries = if (enabled) vocabulary.entries else emptyList()
+    private val names = entries.map { it.term.encodeToByteArray() }.toTypedArray()
+    private val spellings = entries.flatMap { it.aliases }.map { it.encodeToByteArray() }.toTypedArray()
+    private val owners = entries.flatMapIndexed { i, term -> List(term.aliases.size) { i } }.toIntArray()
+
+    fun begin() = check(SpeechEngine.begin(names, spellings, owners))
+}
+
 internal val Context.micGranted get() =
     checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-enum class DictationState { IDLE, LISTENING, DECODING }
+enum class DictationState { IDLE, PREPARING, LISTENING, DECODING }
 
 /** Each job belongs to one editor. Cancellation discards even a pending native result. */
 internal class Dictation(
@@ -43,17 +59,20 @@ internal class Dictation(
         state(DictationState.IDLE)
     }
 
-    fun toggle(live: Boolean) {
+    fun stopRecording() {
         if (job != null) {
             state(DictationState.DECODING)
             stop.complete(Unit)
-            return
         }
+    }
+
+    fun start(request: VoiceRequest) {
+        if (job != null) return
         val end = CompletableDeferred<Unit>()
         stop = end
         job = scope.launch {
             val text = try {
-                recognize(end, live)
+                recognize(end, request)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -68,12 +87,14 @@ internal class Dictation(
         }
     }
 
-    private suspend fun recognize(end: Deferred<Unit>, live: Boolean): String = coroutineScope {
-        val queue = Channel<SpeechWindow>(4)
+    private suspend fun recognize(end: Deferred<Unit>, request: VoiceRequest): String = coroutineScope {
+        val streaming = request.model == VoiceModel.EN
+        val live = request.live
+        val queue = Channel<SpeechWindow>(if (streaming) 80 else 4)
         val pending = AtomicBoolean()
         launch(Dispatchers.IO) {
             try {
-                capture(end, queue, pending, live)
+                capture(end, queue, pending, live, streaming)
             } finally {
                 queue.close()
             }
@@ -81,23 +102,44 @@ internal class Dictation(
         withContext(Dispatchers.Default) {
             engine.withLock {
                 val transcript = SpeechTranscript()
+                val custom = try {
+                    VoiceTerms.load(context.noBackupFilesDir)
+                } catch (_: java.io.IOException) {
+                    emptyList()
+                } catch (_: IllegalArgumentException) {
+                    emptyList()
+                }
+                val vocabulary = Vocabulary(custom, request.developer)
+                val bias = StreamBias(vocabulary, request.vocabularyHelp)
+                var needBegin = true
+                var lastPreview = ""
                 try {
-                    check(GigaAm.open(context.voiceModel.path))
+                    check(SpeechEngine.open(request.model.file(context.noBackupFilesDir).path))
                     for (window in queue) {
                         ensureActive()
-                        if (!window.final && end.isCompleted) continue
                         val samples = window.audio
-                        val decoded = if (samples.size < AUDIO_RATE / 5 || samples.all { it == 0f }) ""
-                            else GigaAm.decode(samples)?.decodeToString() ?: error("Speech decoder failed")
-                        val text = transcript.update(decoded, window.final)
-                        if (!window.final) pending.set(false)
+                        val decoded = if (streaming) {
+                            if (needBegin) bias.begin()
+                            needBegin = window.final
+                            val raw = checkNotNull(SpeechEngine.feed(samples, window.final))
+                            if (!window.final && (!live || end.isCompleted)) continue
+                            raw.decodeToString()
+                        } else {
+                            if (!window.final && end.isCompleted) continue
+                            if (samples.size < AUDIO_RATE / 5 || samples.all { it == 0f }) ""
+                            else checkNotNull(SpeechEngine.decode(samples)).decodeToString()
+                        }
+                        if (!window.final && !streaming) pending.set(false)
+                        if (!window.final && (decoded.isBlank() || decoded == lastPreview)) continue
+                        lastPreview = if (window.final) "" else decoded
+                        val text = transcript.update(vocabulary.correct(decoded), window.final)
                         if (live && text.isNotBlank() && !end.isCompleted) {
                             withContext(Dispatchers.Main) { if (!end.isCompleted) preview(text) }
                         }
                     }
                     transcript.result()
                 } finally {
-                    GigaAm.close()
+                    SpeechEngine.close()
                 }
             }
         }
@@ -108,6 +150,7 @@ internal class Dictation(
         queue: Channel<SpeechWindow>,
         pending: AtomicBoolean,
         live: Boolean,
+        streaming: Boolean,
     ) {
         check(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
         val channel = AudioFormat.CHANNEL_IN_MONO
@@ -121,13 +164,18 @@ internal class Dictation(
             recorder.startRecording()
             check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
             withContext(Dispatchers.Main) { if (!end.isCompleted) state(DictationState.LISTENING) }
-            val windows = SpeechWindows()
+            val windows = if (streaming) null else SpeechWindows()
+            val blocks = if (streaming) StreamingBlocks() else null
             val frame = FloatArray(FRAME)
             while (!end.isCompleted) {
                 currentCoroutineContext().ensureActive()
                 val n = recorder.read(frame, 0, FRAME, AudioRecord.READ_BLOCKING)
                 check(n > 0)
-                val window = windows.add(frame, n, live && !pending.get()) ?: continue
+                if (blocks != null) {
+                    blocks.add(frame, n)?.let { queue.send(it) }
+                    continue
+                }
+                val window = windows!!.add(frame, n, live && !pending.get()) ?: continue
                 if (window.final) {
                     queue.send(window)
                 } else {
@@ -136,7 +184,7 @@ internal class Dictation(
                 }
             }
             recorder.stop()
-            windows.finish()?.let { queue.send(it) }
+            (blocks?.finish() ?: windows?.finish())?.let { queue.send(it) }
         } finally {
             recorder.release()
         }
