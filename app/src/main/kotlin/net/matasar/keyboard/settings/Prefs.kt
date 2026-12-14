@@ -32,7 +32,7 @@ enum class SplitMode { OFF, AUTO, ALWAYS }
  */
 @Serializable
 data class Settings(
-    val heightScale: Float = 1f,
+    val heightScale: Float = DEFAULT_HEIGHT_SCALE,
     val widthScale: Float = 1f,
     /** Where the phone board sits when [widthScale] leaves room beside it. */
     val phoneBoardSide: BoardSide = BoardSide.CENTRE,
@@ -93,6 +93,7 @@ data class Settings(
         const val DEFAULT_LANGUAGE = "en_US"
         const val MAX_BOTTOM_PADDING_DP = 48
         const val MAX_SUGGEST_IN_PACKAGES = 200
+        const val DEFAULT_HEIGHT_SCALE = 0.9f
         const val MIN_HEIGHT_SCALE = 0.8f
         const val MAX_HEIGHT_SCALE = 1.2f
         const val MIN_WIDTH_SCALE = 0.7f
@@ -179,7 +180,7 @@ class Prefs(private val context: Context) {
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
         Settings(
-            heightScale = p[HEIGHT_SCALE] ?: 1f,
+            heightScale = p[HEIGHT_SCALE] ?: Settings.DEFAULT_HEIGHT_SCALE,
             widthScale = (p[WIDTH_SCALE] ?: 1f).coerceIn(0.7f, 1f),
             phoneBoardSide = p[PHONE_BOARD_SIDE]?.let { runCatching { BoardSide.valueOf(it) }.getOrNull() } ?: BoardSide.CENTRE,
             wideWidthOwn = p[WIDE_WIDTH_OWN] ?: false,

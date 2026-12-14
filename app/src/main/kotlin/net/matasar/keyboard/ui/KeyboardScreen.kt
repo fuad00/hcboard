@@ -52,6 +52,7 @@ import net.matasar.keyboard.layout.KeyStyle
 import net.matasar.keyboard.layout.LayerId
 import net.matasar.keyboard.macro.Macro
 import net.matasar.keyboard.settings.BoardSide
+import net.matasar.keyboard.settings.Settings
 import net.matasar.keyboard.settings.SplitMode
 import net.matasar.keyboard.ui.theme.KeyboardColors
 import net.matasar.keyboard.ui.theme.LocalKeyboardColors
@@ -61,7 +62,7 @@ import net.matasar.keyboard.ui.theme.LocalKeyboardColors
 data class KeyboardFeel(
     val haptics: Boolean = true,
     val previews: Boolean = true,
-    val heightScale: Float = 1f,
+    val heightScale: Float = Settings.DEFAULT_HEIGHT_SCALE,
     val widthScale: Float = 1f,
     /** Where the phone board sits when [widthScale] leaves room beside it. */
     val boardSide: BoardSide = BoardSide.CENTRE,

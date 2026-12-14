@@ -6,6 +6,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SettingsSanitizeTest {
+    @Test
+    fun `new installs start at ninety percent and keep explicit heights`() {
+        assertEquals(0.9f, Settings().heightScale)
+        assertEquals(1f, Settings(heightScale = 1f).sanitized().heightScale)
+    }
+
 
     @Test
     fun `new installs leave zero space and explicit auto padding survives`() {

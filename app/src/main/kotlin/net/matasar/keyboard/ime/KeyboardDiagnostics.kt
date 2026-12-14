@@ -36,7 +36,7 @@ object KeyboardDiagnostics {
 
     /** The installed build: its version name and the commit CI built it from, or `local build`. */
     fun versionLine(version: String = BuildConfig.VERSION_NAME, commit: String = BuildConfig.COMMIT): String =
-        "hcboard $version ($commit)"
+        "iKeyboard $version ($commit)"
 
     /** The whole report, as the settings screen shows it and copies it. */
     fun report(versionLine: String = versionLine(), field: String = this.field, insets: String = this.insets, events: String = this.events): String =

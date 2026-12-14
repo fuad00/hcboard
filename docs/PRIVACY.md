@@ -1,8 +1,8 @@
 # Privacy Policy for hcboard
 
-## HCBoard Fold dictation
+## iKeyboard dictation
 
-Local dictation requests microphone access during setup. Only a tap on the microphone starts capturing audio. Audio is processed in memory on the device for up to 30 seconds per utterance. HCBoard does not save recordings or transcripts. The resulting text goes to the focused editor, whose app can store it. Closing the keyboard or changing fields discards pending results. The imported model stays in private storage excluded from backup.
+Local dictation requests microphone access during setup. Only a tap on the microphone starts capturing audio. Audio is processed in memory on the device for up to 30 seconds per utterance. iKeyboard does not save recordings or transcripts. The resulting text goes to the focused editor, whose app can store it. Closing the keyboard or changing fields discards pending results. The imported model stays in private storage excluded from backup.
 
 Selecting an external voice keyboard hands control to that keyboard. Its own policy applies.
 

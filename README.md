@@ -1,7 +1,9 @@
-# HCBoard Fold
+# iKeyboard
+
+[Download iKeyboard](https://github.com/fuad00/iKeyboard/releases/latest) · [Original project](https://github.com/matasarei/hcboard)
 
 This fork installs alongside hcboard as `net.matasar.keyboard.fold`. Build with
-`./gradlew :app:assembleDebug` and enable **HCBoard Fold** in Android keyboard settings.
+`./gradlew :app:assembleDebug` and enable **iKeyboard** in Android keyboard settings.
 The badges, downloads and screenshots in the original guide below refer to upstream hcboard.
 
 ## Offline Russian dictation
@@ -16,6 +18,7 @@ Builds target ARM64 and x86-64 with NDK 28.2.13676358 and CMake 3.31.6. CMake fe
 
 ## Fold layout
 
+- New installations use 90% keyboard height. Adjust it in settings to suit your hands.
 - Both displays start with the phone layout. Turn on Developer mode from the gear on a wide display to use the 60% board.
 - Tap the globe below the space bar to change languages, or hold it to choose one. Russian and English are enabled on a fresh install. The microphone on the opposite side starts dictation.
 - Tap the smiley next to 123 to insert emoji. ABC closes the picker. The Android navigation bar remains separate.
