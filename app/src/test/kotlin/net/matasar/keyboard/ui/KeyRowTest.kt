@@ -21,17 +21,18 @@ class KeyRowTest {
     }
 
     @Test
-    fun `the bottom row's keys end where the Shift row's do above them`() {
-        for (withGlobe in listOf(false, true)) {
-            val layer = Languages.english.lettersLayer(withGlobe)
-            val shiftRow = rightEdges(layer.rows[2], layer.units)
-            val bottom = rightEdges(layer.rows[3], layer.units)
-            // Shift, then z x c v b n m, then backspace: 123 ends with Shift and return with backspace.
-            assertEquals(shiftRow.first(), bottom.first(), 0.01f, "globe=$withGlobe")
-            assertEquals(shiftRow.last(), bottom.last(), 0.01f, "globe=$withGlobe")
-            // Space ends with m, emoji with z.
-            assertEquals(shiftRow[7], bottom[bottom.size - 2], 0.01f, "globe=$withGlobe")
-            assertEquals(shiftRow[1], bottom[1], 0.01f)
+    fun `space stays centered and the two left keys match the full action area`() {
+        for (language in Languages.all) for (marks in net.matasar.keyboard.layout.FieldMarks.entries) {
+            val layout = net.matasar.keyboard.layout.phoneLayout(language, true, marks = marks)
+            for (layer in layout.layers.values) {
+                val edges = rightEdges(layer.rows.last(), layer.units)
+                val first = edges[0]
+                val second = edges[1] - first - gap
+                val spaceCenter = (edges[1] + gap + edges[2]) / 2
+                assertEquals(first, second, 0.01f)
+                assertEquals(edges[1], edges.last() - edges[2] - gap, 0.01f)
+                assertEquals(edges.last() / 2, spaceCenter, 0.01f)
+            }
         }
     }
 
