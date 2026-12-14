@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -321,7 +320,7 @@ fun KeyButton(
                         // Align the x-height on a shared baseline. Keep icons, capitals,
                         // touch bounds and the PC board with corner legends unchanged.
                         !sizedForLegendLine && key.action is KeyAction.Letter && label.firstOrNull()?.isLowerCase() == true ->
-                            Modifier.offset { IntOffset(0, (-size.toPx() * Dimens.lowercaseGlyphLiftRatio).roundToInt()) }
+                            Modifier.offset { IntOffset(0, Dimens.lowercaseOffsetPx(size, this)) }
                         else -> Modifier
                     },
                 )

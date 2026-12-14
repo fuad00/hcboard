@@ -1,9 +1,11 @@
 package net.matasar.keyboard.ui
 
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 
 /** The keyboard's metrics. Heights scale with the height setting; widths come from the row. */
 object Dimens {
@@ -70,6 +72,10 @@ object Dimens {
      * their x-height sits near the optical center of the key while keeping one shared baseline.
      */
     const val lowercaseGlyphLiftRatio = 2f / plainGlyphMaxSp
+
+    /** Convert through the actual font scale before snapping the offset to device pixels. */
+    internal fun lowercaseOffsetPx(size: TextUnit, density: Density): Int =
+        with(density) { (-size.toPx() * lowercaseGlyphLiftRatio).roundToInt() }
 
     /** Upward lift in dp at 1.0 font scale; [KeyButton] applies [lowercaseGlyphLiftRatio] in px so it follows font scale. */
     fun lowercaseGlyphLift(glyphSize: TextUnit): Dp = (glyphSize.value * lowercaseGlyphLiftRatio).dp
