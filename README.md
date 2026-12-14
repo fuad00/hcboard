@@ -6,6 +6,8 @@ This fork installs alongside hcboard as `net.matasar.keyboard.fold`. Build with
 `./gradlew :app:assembleDebug` and enable **iKeyboard** in Android keyboard settings.
 The badges, downloads and screenshots in the original guide below refer to upstream hcboard.
 
+**Select all** is next to Paste in the toolbar. It stays available beside word suggestions and uses the current editor’s selection command without reading the clipboard. It is hidden in terminals and during dictation.
+
 ## Offline dictation in English and Russian
 
 A tap on the microphone starts a local session. **Automatic** follows the keyboard layout at that moment. English selects Parakeet Unified English. Russian and other layouts keep the previous GigaAM-Dev default. To dictate English while typing in Russian, choose **English** under **Settings → Voice input → Dictation language**. The choice stays fixed until the recording ends.
@@ -28,7 +30,7 @@ A tap on the microphone starts a local session. **Automatic** follows the keyboa
 
 Tap the microphone and wait for the listening indicator. The bar shows the active language and model. Tap the check mark to confirm or the cross to discard the current draft. Recording continues across internal audio windows until stopped or cancelled. Long stretches without pauses may produce errors near a split.
 
-**Live dictation** shows drafts in the active app, which may read them before confirmation. Turn it off to send only the confirmed text. Terminals and selected text use a keyboard preview. Password fields and editors opting out of voice input hide the mic. Russian punctuation commands such as “запятая” and “точка” still apply. External voice keyboards remain an explicit choice and have their own privacy policies.
+**Live dictation** shows drafts in the active app, which may read them before confirmation. Turn it off to send only the confirmed text. Terminals and selected text use a keyboard preview. Password fields and editors opting out of voice input hide the mic. Russian dictation skips steady background noise and omits an automatic final period. It filters standalone Latin “Okay” and “Mm-hmm” from the Russian recognizer, including intentional uses. Cyrillic “окей” and English dictation are unaffected. Say “точка” to request one. The keyboard rechecks ambiguous endings, but a spoken command can still be missed. Internal punctuation, questions and exclamations are preserved. External voice keyboards remain an explicit choice and have their own privacy policies.
 
 ### Vocabulary
 

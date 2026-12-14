@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -51,6 +52,7 @@ interface ToolbarActions {
     fun toggleSuggestInApp()
     fun toggleToolbarAlwaysShown()
     fun toggleNumberRow()
+    fun selectAll()
     fun pasteClipboard()
     fun startVoiceInput()
     fun cancelDictation() {}
@@ -61,8 +63,8 @@ interface ToolbarActions {
 /**
  * The 44 dp strip above the keys: settings, passwords and macros on the left, the chip or the
  * autofill suggestions in the middle, and the mic (when there is a voice keyboard to hand off to),
- * paste and hide on the right. While a word is being typed its [candidates] take the whole strip
- * but the chevron that closes them, so the words get the width. Where the strip is
+ * select all, paste and hide on the right. While typing, [candidates] sit between the close
+ * chevron and select all. Where the strip is
  * [collapsible] (the phone board) the left buttons sit behind a chevron of their own until
  * [expanded], leaving the middle their room.
  */
@@ -81,6 +83,7 @@ fun Toolbar(
     haptics: Boolean = true,
     /** Whether the mic shows, first of the right-hand buttons. */
     voice: Boolean = false,
+    showSelectAll: Boolean = true,
     /** Whether the left buttons may fold behind a chevron: on the phone board, never on the wide one. */
     collapsible: Boolean = false,
     /** Whether they are unfolded; an open sheet unfolds them too, so its button stays in sight. */
@@ -97,6 +100,7 @@ fun Toolbar(
         if (candidates != null) {
             ToolbarButton(R.drawable.ic_arrow_left, "Close suggestions", haptics = haptics) { onCollapseCandidates() }
             CandidateStrip(candidates, onPickCandidate, modifier = Modifier.weight(1f))
+            if (showSelectAll) SelectAllButton(actions, haptics)
         } else {
             val showButtons = !collapsible || expanded || sheetOpen || macroSheetOpen || settingsSheetOpen
             if (showButtons) {
@@ -120,10 +124,18 @@ fun Toolbar(
                 if (voice) {
                     ToolbarButton(R.drawable.ic_mic, "Voice input", haptics = haptics) { actions.startVoiceInput() }
                 }
+                if (showSelectAll) SelectAllButton(actions, haptics)
                 ToolbarButton(R.drawable.ic_clipboard, "Paste", haptics = haptics) { actions.pasteClipboard() }
                 ToolbarButton(R.drawable.ic_keyboard_hide, "Hide keyboard", haptics = haptics) { actions.hideKeyboard() }
             }
         }
+    }
+}
+
+@Composable
+private fun SelectAllButton(actions: ToolbarActions, haptics: Boolean) {
+    ToolbarButton(R.drawable.ic_select_all, stringResource(android.R.string.selectAll), haptics = haptics) {
+        actions.selectAll()
     }
 }
 

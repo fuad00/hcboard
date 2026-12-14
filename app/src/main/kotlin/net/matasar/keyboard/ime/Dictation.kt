@@ -101,7 +101,7 @@ internal class Dictation(
         }
         withContext(Dispatchers.Default) {
             engine.withLock {
-                val transcript = SpeechTranscript()
+                val transcript = SpeechTranscript(russian = !streaming)
                 val custom = try {
                     VoiceTerms.load(context.noBackupFilesDir)
                 } catch (_: java.io.IOException) {
@@ -118,6 +118,7 @@ internal class Dictation(
                     for (window in queue) {
                         ensureActive()
                         val samples = window.audio
+                        var explicitPeriod = false
                         val decoded = if (streaming) {
                             if (needBegin) bias.begin()
                             needBegin = window.final
@@ -126,13 +127,20 @@ internal class Dictation(
                             raw.decodeToString()
                         } else {
                             if (!window.final && end.isCompleted) continue
-                            if (samples.size < AUDIO_RATE / 5 || samples.all { it == 0f }) ""
-                            else checkNotNull(SpeechEngine.decode(samples)).decodeToString()
+                            russianSpeech(samples)?.let { speech ->
+                                val raw = checkNotNull(SpeechEngine.decode(speech)).decodeToString()
+                                val phrase = cleanRussianWindow(raw)
+                                ensureActive()
+                                explicitPeriod = window.final && explicitlySpokenPeriod(phrase, speech) { tail ->
+                                    SpeechEngine.decode(tail)?.decodeToString().orEmpty()
+                                }
+                                phrase
+                            }.orEmpty()
                         }
                         if (!window.final && !streaming) pending.set(false)
                         if (!window.final && (decoded.isBlank() || decoded == lastPreview)) continue
                         lastPreview = if (window.final) "" else decoded
-                        val text = transcript.update(vocabulary.correct(decoded), window.final)
+                        val text = transcript.update(vocabulary.correct(decoded), window.final, explicitPeriod)
                         if (live && text.isNotBlank() && !end.isCompleted) {
                             withContext(Dispatchers.Main) { if (!end.isCompleted) preview(text) }
                         }

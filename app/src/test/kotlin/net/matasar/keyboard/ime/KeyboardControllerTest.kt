@@ -210,6 +210,27 @@ class KeyboardControllerTest {
     }
 
     @Test
+    fun `select all uses only the editor action even when refused`() {
+        controller.clipboardText = { error("Unexpected clipboard read") }
+        controller.copyToClipboard = { _, _ -> error("Unexpected clipboard write") }
+        controller.selectAll()
+        port.acceptsContextAction = false
+        controller.selectAll()
+        assertEquals(List(2) { android.R.id.selectAll }, port.contextActions)
+        assertTrue(port.keys.isEmpty())
+        assertTrue(port.committed.isEmpty())
+        assertTrue(port.deletions.isEmpty())
+    }
+
+    @Test
+    fun `select all leaves terminals alone`() {
+        controller.onStartInput(EditorInfo().apply { inputType = InputType.TYPE_NULL })
+        controller.selectAll()
+        assertTrue(port.contextActions.isEmpty())
+        assertTrue(port.keys.isEmpty())
+    }
+
+    @Test
     fun `paste reaches the editor through the dispatcher and leaves a one-shot shift armed`() {
         var clipboard: String? = "hello"
         controller.clipboardText = { clipboard }

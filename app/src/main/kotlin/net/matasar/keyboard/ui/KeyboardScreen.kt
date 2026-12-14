@@ -133,6 +133,7 @@ fun KeyboardScreen(
                     settingsSheetOpen = controller.settingsSheetOpen,
                     haptics = feel.haptics,
                     voice = wide && controller.showVoiceKey,
+                    showSelectAll = !controller.terminalField && controller.dictationState == net.matasar.keyboard.ime.DictationState.IDLE,
                     collapsible = controller.toolbarFolds(wide),
                     expanded = controller.toolbarExpanded,
                     onExpand = controller::expandToolbar,

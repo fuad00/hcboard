@@ -1467,6 +1467,14 @@ class KeyboardController(
         return true
     }
 
+    fun selectAll() {
+        if (terminalField || dictationState != DictationState.IDLE) return
+        if (dispatcher.sendEditingAction(EditingAction.SELECT_ALL)) {
+            lastSpaceAt = null
+            clearCandidates()
+        }
+    }
+
     /**
      * The toolbar's paste: the clipboard's text goes in through the dispatcher like typed text,
      * and the strip and the automatic capital follow what is now before the cursor. It is not a

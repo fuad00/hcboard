@@ -866,6 +866,10 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
         lifecycleScope.launch { prefs.setNumberRow(on) }
     }
 
+    override fun selectAll() {
+        controller.selectAll()
+    }
+
     override fun pasteClipboard() {
         controller.paste()
     }

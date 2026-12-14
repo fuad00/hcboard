@@ -49,18 +49,33 @@ internal class SpeechWindows {
 }
 
 /** A provisional pass replaces the current phrase. Only final passes accumulate. */
-internal class SpeechTranscript {
+internal class SpeechTranscript(private val russian: Boolean = false) {
     private val complete = StringBuilder()
+    private var keepPeriod = false
 
-    fun update(text: String, final: Boolean): String {
+    fun update(text: String, final: Boolean, explicitPeriod: Boolean = false): String {
         val phrase = text.trim()
         val separator = if (complete.isEmpty() || phrase.isEmpty()) "" else " "
-        if (!final) return spokenPunctuation("$complete$separator$phrase")
+        if (!final) return render("$complete$separator$phrase")
+        if (phrase.isNotEmpty()) keepPeriod = explicitPeriod
         complete.append(separator).append(phrase)
         return result()
     }
 
-    fun result(): String = spokenPunctuation(complete.toString())
+    fun result(): String = render(complete.toString(), keepPeriod)
+
+    // Keep punctuation between phrases. Remove an automatic period only
+    // at the visible end, before turning the spoken word "точка" into ".".
+    private fun render(raw: String, explicit: Boolean = false): String {
+        val text = raw.trimEnd()
+        val drop = russian && !explicit && text.endsWith('.') && !text.endsWith("..") &&
+            !abbreviation.containsMatchIn(text)
+        return spokenPunctuation(if (drop) text.dropLast(1) else text)
+    }
+
+    private companion object {
+        val abbreviation = Regex("""(?<![\p{L}\p{N}])(?:\p{L}\. *){2,}$""")
+    }
 }
 
 /** Unique PCM blocks for the native decoder. Bound rescoring history while
