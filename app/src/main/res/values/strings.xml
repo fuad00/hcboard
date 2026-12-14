@@ -289,4 +289,6 @@
     <string name="voice_stop">Stop and insert</string>
     <string name="voice_processing">Transcribing…</string>
     <string name="voice_setup">Set up local dictation</string>
+    <string name="voice_live">Live dictation</string>
+    <string name="voice_live_hint">Show a changing draft in the current app as you speak. Turn off to insert text only after tapping the check mark.</string>
 </resources>

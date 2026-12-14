@@ -10,9 +10,9 @@ The badges, downloads and screenshots in the original guide below refer to upstr
 
 1. Download [GigaAM-Dev-Q8_0.gguf](https://huggingface.co/alesha-pro/GigaAM-Dev-GGUF/resolve/102584fc3d286fb9bbfdffdec223141fe8000a2f/GigaAM-Dev-Q8_0.gguf) on the phone. Only this 255 MB version passes the SHA-256 check.
 2. Choose **GigaAM-Dev · Russian offline** in keyboard settings if you previously selected an external voice keyboard. Tap the microphone, pick the file and allow microphone access. You can delete the downloaded file after import.
-3. Tap the mic again to speak. Tap the check mark to insert the transcript, or the cross to discard it. Recording ends automatically at 30 seconds. Leaving the field cancels the request.
+3. Tap the mic again to speak. Tap the check mark to insert the transcript, or the cross to discard it. Recording continues until you stop it or leave the field. There is no fixed time limit.
 
-The model handles Russian speech with English technical terms. Spoken commands such as “запятая” and “точка” become punctuation, even when meant literally. Recognition runs after recording stops. The keyboard stays visible. External voice keyboards remain selectable and have their own privacy policies.
+The model handles Russian speech with English technical terms. Spoken commands such as “запятая” and “точка” become punctuation, even when meant literally. Live dictation is on by default. A draft appears in the focused editor and changes as more speech arrives. For selected text and terminals the keyboard previews the latest words in its own bar. Turn off **Live dictation** under **Feel** to send only the final transcript to the editor. Long recordings are split near pauses. Words at a split may need correction. The keyboard stays visible. External voice keyboards remain selectable and have their own privacy policies.
 
 Builds target ARM64 and x86-64 with NDK 28.2.13676358 and CMake 3.31.6. CMake fetches a pinned, checksum-verified [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) archive at build time. The APK contains no model weights.
 

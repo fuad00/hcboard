@@ -195,6 +195,12 @@ private fun SettingsScreen(settings: Settings, prefs: Prefs) {
         SwitchRow(stringResource(R.string.settings_always_show_toolbar), !settings.foldToolbar) { scope.launch { prefs.setFoldToolbar(!it) } }
         SwitchRow(stringResource(R.string.settings_voice_input), settings.voiceInput) { scope.launch { prefs.setVoiceInput(it) } }
         if (settings.voiceInput) {
+            if (settings.voiceKeyboard == null) {
+                SwitchRow(stringResource(R.string.voice_live), settings.liveDictation) {
+                    scope.launch { prefs.setLiveDictation(it) }
+                }
+                Hint(stringResource(R.string.voice_live_hint))
+            }
             VoiceKeyboardPicker(settings.voiceKeyboard) { scope.launch { prefs.setVoiceKeyboard(it) } }
         }
 

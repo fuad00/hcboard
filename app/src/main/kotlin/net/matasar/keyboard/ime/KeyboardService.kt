@@ -129,16 +129,58 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
 
     /** The voice keyboard picked in settings, or null for local GigaAM-Dev. */
     private var preferredVoiceKeyboard: String? = null
+    private var liveDictation = true
+    private var voiceEditor: android.view.inputmethod.InputConnection? = null
+    private var inlineDraft = false
+    private var composing = false
+
     private val dictation by lazy {
-        Dictation(this, lifecycleScope, { controller.dictationState = it }) { text ->
-            if (isInputViewShown && controller.showVoiceKey && currentInputConnection != null) {
-                if (text != null) controller.insertText(text)
-                else android.widget.Toast.makeText(this, R.string.voice_failed, android.widget.Toast.LENGTH_SHORT).show()
+        Dictation(this, lifecycleScope, { controller.dictationState = it }, ::showDraft) { text ->
+            if (text != null && voiceEditor != null && voiceEditor === currentInputConnection &&
+                isInputViewShown && controller.showVoiceKey) {
+                // commitText replaces the composing span in a single editor operation.
+                clearDraft(discard = false)
+                controller.insertText(text)
+            } else {
+                clearDraft(discard = true)
+                if (text == null && isInputViewShown) {
+                    android.widget.Toast.makeText(this, R.string.voice_failed, android.widget.Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
 
-    override fun cancelDictation() = dictation.cancel()
+    private fun showDraft(text: String) {
+        val editor = voiceEditor ?: return
+        if (editor !== currentInputConnection || !isInputViewShown || !controller.showVoiceKey) {
+            cancelDictation()
+            return
+        }
+        if (inlineDraft) {
+            if (editor.setComposingText(text, 1)) {
+                composing = true
+                return
+            }
+            inlineDraft = false
+        }
+        // Terminals and selected text stay untouched until confirmation.
+        controller.voiceDraft = text.takeLast(24)
+    }
+
+    private fun clearDraft(discard: Boolean) {
+        val editor = voiceEditor
+        voiceEditor = null
+        controller.voiceDraft = ""
+        val remove = discard && composing && editor != null && editor === currentInputConnection
+        composing = false
+        inlineDraft = false
+        if (remove) editor.commitText("", 1)
+    }
+
+    override fun cancelDictation() {
+        dictation.cancel()
+        clearDraft(discard = true)
+    }
 
     /** The user's own words, by language tag; applied to every word list as it loads. */
     private var customWords: CustomWords = emptyMap()
@@ -276,7 +318,8 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
                 controller.numberRow = settings.numberRow
                 controller.bulgarianLayout = settings.bulgarianLayout
                 controller.globeSide = settings.globeSide
-                if (!settings.voiceInput || preferredVoiceKeyboard != settings.voiceKeyboard) dictation.cancel()
+                if (!settings.voiceInput || preferredVoiceKeyboard != settings.voiceKeyboard) cancelDictation()
+                liveDictation = settings.liveDictation
                 controller.voiceInputEnabled = settings.voiceInput
                 preferredVoiceKeyboard = settings.voiceKeyboard
                 controller.suggestionsEnabled = settings.suggestions
@@ -591,7 +634,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
      * fill screen's own form never takes either.
      */
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
-        dictation.cancel()
+        cancelDictation()
         super.onStartInput(attribute, restarting)
         // Our own screens are skipped: the report is read on the settings screen, and walking
         // there must not overwrite what the app being diagnosed reported.
@@ -613,7 +656,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
     }
 
     override fun onStartInputView(editorInfo: EditorInfo?, restarting: Boolean) {
-        dictation.cancel()
+        cancelDictation()
         super.onStartInputView(editorInfo, restarting)
         if (!restarting) {
             controller.onStartInput(editorInfo)
@@ -639,7 +682,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
-        dictation.cancel()
+        cancelDictation()
         super.onFinishInputView(finishingInput)
         if (lifecycleRegistry.currentState == Lifecycle.State.RESUMED) {
             lifecycleRegistry.currentState = Lifecycle.State.STARTED
@@ -719,14 +762,14 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
     }
 
     override fun onFinishInput() {
-        dictation.cancel()
+        cancelDictation()
         super.onFinishInput()
         controller.onFinishInput()
     }
 
     /** The keyboard went away: a macro stops with it, whatever it was waiting for, and the strip folds. */
     override fun onWindowHidden() {
-        dictation.cancel()
+        cancelDictation()
         super.onWindowHidden()
         controller.stopMacro()
         controller.onKeyboardHidden()
@@ -736,6 +779,12 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
     /** The cursor moved, by us or by the user: the word under it decides the candidates. */
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        // Once an app ends composition or the user moves the cursor, never
+        // replace a different selection or append the entire transcript again.
+        if (composing && (candidatesStart < 0 || newSelStart != newSelEnd || newSelEnd != candidatesEnd)) {
+            clearDraft(discard = false)
+            dictation.cancel()
+        }
         controller.onSelectionChanged(oldSelStart, oldSelEnd, newSelStart, newSelEnd)
     }
 
@@ -743,7 +792,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
         if (instance === this) instance = null
         lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
         store.clear()
-        dictation.cancel()
+        cancelDictation()
         super.onDestroy()
     }
 
@@ -853,7 +902,14 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
             if (!voiceModel.isFile || !micGranted) {
                 startActivity(Intent(this, VoiceSetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } else {
-                dictation.toggle()
+                if (voiceEditor == null) {
+                    val editor = currentInputConnection ?: return
+                    val info = currentInputEditorInfo ?: return
+                    voiceEditor = editor
+                    inlineDraft = liveDictation && fieldKindOf(info.inputType) == FieldKind.TEXT &&
+                        editor.getSelectedText(0).isNullOrEmpty()
+                }
+                dictation.toggle(liveDictation)
             }
             return
         }

@@ -33,8 +33,10 @@ internal fun PhoneControls(controller: KeyboardController, actions: ToolbarActio
                 Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd)
                     .size(48.dp).combinedClickable(onClick = actions::cancelDictation).padding(11.dp),
                 tint = colors.onKey)
-            Text(stringResource(if (listening) R.string.voice_listening else R.string.voice_processing),
-                color = colors.onKey, modifier = Modifier.align(Alignment.Center))
+            val status = stringResource(if (listening) R.string.voice_listening else R.string.voice_processing)
+            Text(if (listening) controller.voiceDraft.ifEmpty { status } else status,
+                color = colors.onKey, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 52.dp))
             if (listening) {
                 Icon(painterResource(R.drawable.ic_check), stringResource(R.string.voice_stop),
                     Modifier.align(if (left) Alignment.CenterEnd else Alignment.CenterStart)

@@ -281,6 +281,7 @@ class KeyboardController(
     /** Setting: whether to show the dictation button. */
     var voiceInputEnabled: Boolean by mutableStateOf(true)
 
+    var voiceDraft by mutableStateOf("")
     var dictationState by mutableStateOf(DictationState.IDLE)
     var voiceAvailable: Boolean by mutableStateOf(false)
 

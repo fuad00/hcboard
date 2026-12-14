@@ -2,7 +2,7 @@
 
 ## iKeyboard dictation
 
-Local dictation requests microphone access during setup. Only a tap on the microphone starts capturing audio. Audio is processed in memory on the device for up to 30 seconds per utterance. iKeyboard does not save recordings or transcripts. The resulting text goes to the focused editor, whose app can store it. Closing the keyboard or changing fields discards pending results. The imported model stays in private storage excluded from backup.
+Local dictation requests microphone access during setup. Only a tap on the microphone starts capturing audio. Audio is processed on the device in short windows held in memory. Recording ends when you stop or cancel it, close the keyboard or change fields. iKeyboard does not save recordings or transcripts. With Live dictation enabled, the focused app can read and store intermediate drafts. Cancelling asks the editor to remove the active draft but cannot retract text the app has already read or committed. Disable Live dictation to share only the confirmed text. Pending recognition is discarded when the field changes. The imported model stays in private storage excluded from backup.
 
 Selecting an external voice keyboard hands control to that keyboard. Its own policy applies.
 

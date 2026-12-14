@@ -51,6 +51,7 @@ data class Settings(
     val foldToolbar: Boolean = true,
     /** Whether the keyboard shows the microphone. */
     val voiceInput: Boolean = true,
+    val liveDictation: Boolean = true,
     /** The keyboard the mic hands off to, by input method id; null uses local dictation. */
     val voiceKeyboard: String? = null,
     val theme: ThemeChoice = ThemeChoice.SYSTEM,
@@ -192,6 +193,7 @@ class Prefs(private val context: Context) {
             previews = p[PREVIEWS] ?: true,
             foldToolbar = p[FOLD_TOOLBAR] ?: true,
             voiceInput = p[VOICE_INPUT] ?: true,
+            liveDictation = p[LIVE_DICTATION] ?: true,
             voiceKeyboard = p[VOICE_KEYBOARD],
             theme = p[THEME]?.let { runCatching { ThemeChoice.valueOf(it) }.getOrNull() } ?: ThemeChoice.SYSTEM,
             accent = p[ACCENT]?.let { runCatching { AccentColour.valueOf(it) }.getOrNull() } ?: AccentColour.SYSTEM,
@@ -228,6 +230,7 @@ class Prefs(private val context: Context) {
     suspend fun setNumberRow(value: Boolean) = context.dataStore.edit { it[NUMBER_ROW] = value }
     suspend fun setPreviews(value: Boolean) = context.dataStore.edit { it[PREVIEWS] = value }
     suspend fun setFoldToolbar(value: Boolean) = context.dataStore.edit { it[FOLD_TOOLBAR] = value }
+    suspend fun setLiveDictation(value: Boolean) = context.dataStore.edit { it[LIVE_DICTATION] = value }
     suspend fun setVoiceInput(value: Boolean) = context.dataStore.edit { it[VOICE_INPUT] = value }
     suspend fun setVoiceKeyboard(imeId: String?) = context.dataStore.edit { if (imeId == null) it.remove(VOICE_KEYBOARD) else it[VOICE_KEYBOARD] = imeId }
     suspend fun setTheme(value: ThemeChoice) = context.dataStore.edit { it[THEME] = value.name }
@@ -269,6 +272,7 @@ class Prefs(private val context: Context) {
             p[PREVIEWS] = s.previews
             p[FOLD_TOOLBAR] = s.foldToolbar
             p[VOICE_INPUT] = s.voiceInput
+            p[LIVE_DICTATION] = s.liveDictation
             if (s.voiceKeyboard == null) p.remove(VOICE_KEYBOARD) else p[VOICE_KEYBOARD] = s.voiceKeyboard
             p[THEME] = s.theme.name
             p[ACCENT] = s.accent.name
@@ -336,6 +340,7 @@ class Prefs(private val context: Context) {
         val NUMBER_ROW = booleanPreferencesKey("number_row")
         val PREVIEWS = booleanPreferencesKey("previews")
         val FOLD_TOOLBAR = booleanPreferencesKey("fold_toolbar")
+        val LIVE_DICTATION = booleanPreferencesKey("live_dictation")
         val VOICE_INPUT = booleanPreferencesKey("voice_input")
         val VOICE_KEYBOARD = stringPreferencesKey("voice_keyboard")
         val THEME = stringPreferencesKey("theme")
