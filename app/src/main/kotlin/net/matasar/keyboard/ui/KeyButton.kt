@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.painterResource
@@ -47,9 +49,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -67,7 +71,7 @@ data class KeyVisual(val background: Color, val foreground: Color, val ring: Col
 /** What the screen wants to know about a key's gestures. Positions are in root coordinates. */
 interface KeyCallbacks {
     fun onPressStart(key: Key, bounds: Rect)
-    fun onPressEnd(key: Key)
+    fun onPressEnd(key: Key, tap: Boolean)
     fun onTap(key: Key)
     fun onLongPress(key: Key, bounds: Rect): LongPressResult
     fun onLongPressMove(key: Key, rootPosition: Offset)
@@ -117,13 +121,20 @@ fun KeyButton(
     globeTarget: String? = null,
     /** What a screen reader can do with the key besides typing it (see keyActions); usually none. */
     customActions: List<CustomAccessibilityAction> = emptyList(),
+    horizontalInset: Dp = 0.dp,
+    verticalInset: Dp = 0.dp,
 ) {
     val colors = LocalKeyboardColors.current
+    val density = LocalDensity.current
     val view = LocalView.current
     val longPressMs = LocalViewConfiguration.current.longPressTimeoutMillis
     val scope = rememberCoroutineScope()
     var pressed by remember { mutableStateOf(false) }
     var bounds by remember { mutableStateOf(Rect.Zero) }
+    val insetXPx = with(density) { horizontalInset.toPx() }
+    val insetYPx = with(density) { verticalInset.toPx() }
+    val currentInsetXPx by rememberUpdatedState(insetXPx)
+    val currentInsetYPx by rememberUpdatedState(insetYPx)
     val currentCallbacks by rememberUpdatedState(callbacks)
     val currentHaptics by rememberUpdatedState(haptics)
     val currentRepeats by rememberUpdatedState(repeats)
@@ -147,39 +158,48 @@ fun KeyButton(
             // one's place ends for the key it began on, not for the newcomer.
             private var pressedKey: Key? = null
 
+            private fun visibleBounds(): Rect = if (currentInsetXPx == 0f && currentInsetYPx == 0f) {
+                bounds
+            } else {
+                val left = bounds.left + currentInsetXPx
+                val top = bounds.top + currentInsetYPx
+                Rect(
+                    left = left,
+                    top = top,
+                    right = (bounds.right - currentInsetXPx).coerceAtLeast(left),
+                    bottom = (bounds.bottom - currentInsetYPx).coerceAtLeast(top),
+                )
+            }
+
             override fun onPressStart() {
                 pressed = true
                 repeated = false
                 pressedKey = currentKey
                 if (currentHaptics) view.keyDownTick()
-                currentCallbacks.onPressStart(currentKey, bounds)
+                currentCallbacks.onPressStart(currentKey, visibleBounds())
                 if (currentRepeats) {
                     repeatJob = scope.launch {
                         delay(REPEAT_DELAY_MS)
                         while (isActive) {
                             repeated = true
-                            if (!currentCallbacks.onRepeat(currentKey)) break
+                            if (!currentCallbacks.onRepeat(pressedKey ?: currentKey)) break
                             delay(REPEAT_INTERVAL_MS)
                         }
                     }
                 }
             }
 
-            override fun onPressEnd() {
+            override fun onPressEnd(tap: Boolean) {
                 pressed = false
                 repeatJob?.cancel()
                 repeatJob = null
-                currentCallbacks.onPressEnd(pressedKey ?: currentKey)
+                currentCallbacks.onPressEnd(pressedKey ?: currentKey, tap && !repeated)
                 pressedKey = null
-            }
-
-            override fun onTap() {
-                if (!repeated) currentCallbacks.onTap(currentKey)
             }
 
             override fun onLongPress(): LongPressResult {
                 if (currentRepeats) return LongPressResult.HANDLED
-                return currentCallbacks.onLongPress(currentKey, bounds)
+                return currentCallbacks.onLongPress(pressedKey ?: currentKey, visibleBounds())
             }
 
             override fun onLongPressMove(position: Offset) =
@@ -204,7 +224,7 @@ fun KeyButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
+            .height(height + verticalInset * 2)
             .clearAndSetSemantics {
                 contentDescription = description
                 if (stateDescription != null) this.stateDescription = stateDescription
@@ -213,6 +233,15 @@ fun KeyButton(
                 if (customActions.isNotEmpty()) this.customActions = customActions
             }
             .onGloballyPositioned { bounds = it.boundsInRoot(); onBounds?.invoke(key, bounds) }
+            // The touch rectangle includes the visible gutter and never shrinks or rounds.
+            .keyGestures(
+                key.id,
+                longPressMs,
+                listener,
+                movedCancelsLongPress = key.action is KeyAction.Letter,
+                horizontalInsetPx = insetXPx,
+            )
+            .padding(horizontal = horizontalInset, vertical = verticalInset)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .shadow(
                 elevation = if (!pressed) 1.dp else 0.dp,
@@ -223,12 +252,12 @@ fun KeyButton(
             )
             .clip(shape)
             .background(if (pressed) colors.pressedKey else visual.background)
-            .then(if (visual.ring != null) Modifier.border(2.dp, visual.ring, shape) else Modifier)
-            .keyGestures(key.id, longPressMs, listener, movedCancelsLongPress = key.action is KeyAction.Letter),
+            .then(if (visual.ring != null) Modifier.border(2.dp, visual.ring, shape) else Modifier),
     ) {
         if (!showLabel) return@Box
         // Every key centers its main glyph in the key, so all letters in a row share the exact
-        // same vertical center and baseline.
+        // same vertical center and baseline (lowercase phone letters add a uniform upward lift so
+        // their x-height sits near the optical center while keeping that shared baseline).
         //
         // On keys with alts, compact legends sit in the top corners (the shifted symbol top-start,
         // the Fn meaning top-end) above the centered glyph. On the 60% board (legendBand = true),
@@ -287,7 +316,14 @@ fun KeyButton(
                     // Sized to the width only: the size already follows the key's height, and a
                     // pass that squeezes the row to nothing (the window still a row short when the
                     // number row appears) would shrink the word to the minimum for good.
-                    modifier = if (fitted) Modifier.padding(horizontal = 3.dp).wrapContentHeight(unbounded = true) else Modifier,
+                    modifier = when {
+                        fitted -> Modifier.padding(horizontal = 3.dp).wrapContentHeight(unbounded = true)
+                        // Align the x-height on a shared baseline. Keep icons, capitals,
+                        // touch bounds and the PC board with corner legends unchanged.
+                        !sizedForLegendLine && key.action is KeyAction.Letter && label.firstOrNull()?.isLowerCase() == true ->
+                            Modifier.offset { IntOffset(0, (-size.toPx() * Dimens.lowercaseGlyphLiftRatio).roundToInt()) }
+                        else -> Modifier
+                    },
                 )
             }
         }
