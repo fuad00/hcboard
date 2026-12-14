@@ -210,7 +210,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
     private var inputViewRebuilds = 0
 
     /** Settings: follow the measured bar, or use the user's own room under the keys instead. */
-    private var autoBottomPadding by mutableStateOf(true)
+    private var autoBottomPadding by mutableStateOf(false)
     private var manualBottomPaddingDp by mutableIntStateOf(0)
 
     /** The last measurement, kept for `dumpsys activity service`. */
