@@ -361,22 +361,19 @@ private fun VoiceKeyboardPicker(selected: String?, onPick: (String?) -> Unit) {
     // Some builds ship no screen for this action; the button then does nothing rather than crash.
     val openKeyboardSettings = { runCatching { context.startActivity(Intent(ACTION_INPUT_METHOD_SETTINGS)) }; Unit }
 
-    when {
-        keyboards.isEmpty() -> {
-            Hint(stringResource(R.string.settings_voice_keyboard_none))
-            OutlinedButton(onClick = openKeyboardSettings) { Text(stringResource(R.string.settings_voice_keyboard_open)) }
-        }
-        keyboards.size > 1 -> {
-            val current = selected?.takeIf { id -> keyboards.any { it.imeId == id } }
-            Text(stringResource(R.string.settings_voice_keyboard), style = MaterialTheme.typography.bodyLarge)
-            RadioRow(stringResource(R.string.settings_voice_keyboard_auto), current == null) { onPick(null) }
-            keyboards.forEach { keyboard ->
-                RadioRow(keyboard.label, current == keyboard.imeId) { onPick(keyboard.imeId) }
-            }
-            Hint(stringResource(R.string.settings_voice_keyboard_hint))
-            OutlinedButton(onClick = openKeyboardSettings) { Text(stringResource(R.string.settings_voice_keyboard_open)) }
-        }
+    Text(stringResource(R.string.settings_voice_keyboard), style = MaterialTheme.typography.bodyLarge)
+    RadioRow(stringResource(R.string.voice_local), selected == null) { onPick(null) }
+    if (selected == null) {
+        OutlinedButton(onClick = {
+            context.startActivity(Intent(context, net.matasar.keyboard.ime.VoiceSetupActivity::class.java))
+        }) { Text(stringResource(R.string.voice_setup)) }
     }
+    keyboards.forEach { keyboard ->
+        RadioRow(keyboard.label, selected == keyboard.imeId) { onPick(keyboard.imeId) }
+    }
+    Hint(stringResource(R.string.settings_voice_keyboard_hint))
+    OutlinedButton(onClick = openKeyboardSettings) { Text(stringResource(R.string.settings_voice_keyboard_open)) }
+
 }
 
 @Composable

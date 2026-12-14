@@ -4,8 +4,20 @@ This fork installs alongside hcboard as `net.matasar.keyboard.fold`. Build with
 `./gradlew :app:assembleDebug` and enable **HCBoard Fold** in Android keyboard settings.
 The badges, downloads and screenshots in the original guide below refer to upstream hcboard.
 
+## Offline Russian dictation
+
+1. Download [GigaAM-Dev-Q8_0.gguf](https://huggingface.co/alesha-pro/GigaAM-Dev-GGUF/resolve/102584fc3d286fb9bbfdffdec223141fe8000a2f/GigaAM-Dev-Q8_0.gguf) on the phone. Only this 255 MB version passes the SHA-256 check.
+2. Choose **GigaAM-Dev · Russian offline** in keyboard settings if you previously selected an external voice keyboard. Tap the microphone, pick the file and allow microphone access. You can delete the downloaded file after import.
+3. Tap the mic again to speak. Tap the check mark to insert the transcript, or the cross to discard it. Recording ends automatically at 30 seconds. Leaving the field cancels the request.
+
+The model handles Russian speech with English technical terms. Spoken commands such as “запятая” and “точка” become punctuation, even when meant literally. Recognition runs after recording stops. The keyboard stays visible. External voice keyboards remain selectable and have their own privacy policies.
+
+Builds target ARM64 and x86-64 with NDK 28.2.13676358 and CMake 3.31.6. CMake fetches a pinned, checksum-verified [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) archive at build time. The APK contains no model weights.
+
+## Fold layout
+
 - Both displays start with the phone layout. Turn on Developer mode from the gear on a wide display to use the 60% board.
-- Tap the globe below the space bar to change languages, or hold it to choose one. Russian and English are enabled on a fresh install. The microphone opens the configured external voice keyboard when available.
+- Tap the globe below the space bar to change languages, or hold it to choose one. Russian and English are enabled on a fresh install. The microphone on the opposite side starts dictation.
 - Tap the smiley next to 123 to insert emoji. ABC closes the picker. The Android navigation bar remains separate.
 - The normal 123 page puts ₽ on the Russian keyboard and $ on the English keyboard. Both symbol pages centre the question mark between comma and exclamation mark. The second page has $ € £ in columns 7–9.
 - A space after a digit, symbol or backspace brings the letters back. Space alone keeps the current symbol page open.

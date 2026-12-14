@@ -127,8 +127,18 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
 
     private var portugueseSpelling = PortugueseSpelling.PORTUGAL
 
-    /** The voice keyboard picked in settings, or null for the automatic choice. */
+    /** The voice keyboard picked in settings, or null for local GigaAM-Dev. */
     private var preferredVoiceKeyboard: String? = null
+    private val dictation by lazy {
+        Dictation(this, lifecycleScope, { controller.dictationState = it }) { text ->
+            if (isInputViewShown && controller.showVoiceKey && currentInputConnection != null) {
+                if (text != null) controller.insertText(text)
+                else android.widget.Toast.makeText(this, R.string.voice_failed, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    override fun cancelDictation() = dictation.cancel()
 
     /** The user's own words, by language tag; applied to every word list as it loads. */
     private var customWords: CustomWords = emptyMap()
@@ -266,6 +276,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
                 controller.numberRow = settings.numberRow
                 controller.bulgarianLayout = settings.bulgarianLayout
                 controller.globeSide = settings.globeSide
+                if (!settings.voiceInput || preferredVoiceKeyboard != settings.voiceKeyboard) dictation.cancel()
                 controller.voiceInputEnabled = settings.voiceInput
                 preferredVoiceKeyboard = settings.voiceKeyboard
                 controller.suggestionsEnabled = settings.suggestions
@@ -580,6 +591,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
      * fill screen's own form never takes either.
      */
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        dictation.cancel()
         super.onStartInput(attribute, restarting)
         // Our own screens are skipped: the report is read on the settings screen, and walking
         // there must not overwrite what the app being diagnosed reported.
@@ -601,6 +613,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
     }
 
     override fun onStartInputView(editorInfo: EditorInfo?, restarting: Boolean) {
+        dictation.cancel()
         super.onStartInputView(editorInfo, restarting)
         if (!restarting) {
             controller.onStartInput(editorInfo)
@@ -610,8 +623,8 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
         }
         currentPackage = editorInfo?.packageName
         currentFieldId = editorInfo?.fieldId ?: View.NO_ID
-        // Keyboards can be enabled or disabled between fields, so the mic's target is looked up per field.
-        controller.voiceAvailable = findVoiceTarget(inputMethodManager(), packageName) != null
+        // Local setup is available even on phones without an external voice IME.
+        controller.voiceAvailable = true
         // The first report, from onCreate, comes before the service is attached and does nothing;
         // here it reaches Android. Only once the settings have loaded, or it would report the
         // default language and Android's echo would switch the keys to it.
@@ -626,6 +639,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        dictation.cancel()
         super.onFinishInputView(finishingInput)
         if (lifecycleRegistry.currentState == Lifecycle.State.RESUMED) {
             lifecycleRegistry.currentState = Lifecycle.State.STARTED
@@ -705,12 +719,14 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
     }
 
     override fun onFinishInput() {
+        dictation.cancel()
         super.onFinishInput()
         controller.onFinishInput()
     }
 
     /** The keyboard went away: a macro stops with it, whatever it was waiting for, and the strip folds. */
     override fun onWindowHidden() {
+        dictation.cancel()
         super.onWindowHidden()
         controller.stopMacro()
         controller.onKeyboardHidden()
@@ -727,6 +743,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
         if (instance === this) instance = null
         lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
         store.clear()
+        dictation.cancel()
         super.onDestroy()
     }
 
@@ -830,12 +847,16 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
         requestHideSelf(0)
     }
 
-    /**
-     * Hands dictation to the voice keyboard: it takes the field, and switches back here when it is
-     * done. The keyboard itself never hears or records anything.
-     */
     override fun startVoiceInput() {
         if (!controller.showVoiceKey) return
+        if (preferredVoiceKeyboard == null) {
+            if (!voiceModel.isFile || !micGranted) {
+                startActivity(Intent(this, VoiceSetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } else {
+                dictation.toggle()
+            }
+            return
+        }
         val imm = inputMethodManager()
         val target = findVoiceTarget(imm, packageName, preferredVoiceKeyboard)
         if (target == null) {

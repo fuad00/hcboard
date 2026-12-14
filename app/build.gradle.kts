@@ -270,6 +270,11 @@ androidComponents {
 }
 
 android {
+    ndkVersion = "28.2.13676358"
+    externalNativeBuild.cmake {
+        path = file("src/main/cpp/CMakeLists.txt")
+        version = "3.31.6"
+    }
     namespace = "net.matasar.keyboard"
     compileSdk = libs.versions.compileSdk.get().toInt()
 
@@ -277,8 +282,12 @@ android {
         applicationId = "net.matasar.keyboard.fold"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 12
-        versionName = "5.3.3-fold"
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        externalNativeBuild.cmake {
+            arguments += listOf("-DANDROID_STL=c++_static")
+        }
+        versionCode = 13
+        versionName = "5.3.4-fold"
         // The commit a build came from, for the diagnostics on the settings screen. CI sets
         // HCBOARD_COMMIT (a pull request's head, not GitHub's merge commit); anything that is not
         // a full hash, including no variable at all, reads "local build". Checked, because it is

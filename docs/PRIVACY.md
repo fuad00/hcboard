@@ -1,5 +1,13 @@
 # Privacy Policy for hcboard
 
+## HCBoard Fold dictation
+
+Local dictation requests microphone access during setup. Only a tap on the microphone starts capturing audio. Audio is processed in memory on the device for up to 30 seconds per utterance. HCBoard does not save recordings or transcripts. The resulting text goes to the focused editor, whose app can store it. Closing the keyboard or changing fields discards pending results. The imported model stays in private storage excluded from backup.
+
+Selecting an external voice keyboard hands control to that keyboard. Its own policy applies.
+
+## Upstream policy
+
 **Effective Date:** September 19, 2026  
 **Repository:** [github.com/matasarei/hcboard](https://github.com/matasarei/hcboard)  
 **Licence:** Apache-2.0  

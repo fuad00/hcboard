@@ -278,10 +278,10 @@ class KeyboardController(
     val glideAvailable: Boolean
         get() = glideEnabled && glideEngine != null && fieldKind == FieldKind.TEXT && !modifiers.anyActive && !trackpad
 
-    /** Setting: the mic button in the strip, for handing dictation to a voice keyboard. */
+    /** Setting: whether to show the dictation button. */
     var voiceInputEnabled: Boolean by mutableStateOf(true)
 
-    /** Whether an enabled keyboard offers a voice mode to hand off to; the service checks per field. */
+    var dictationState by mutableStateOf(DictationState.IDLE)
     var voiceAvailable: Boolean by mutableStateOf(false)
 
     /** Whether the focused field may offer the mic: not a password, not an app that asked for none. */
@@ -1472,6 +1472,10 @@ class KeyboardController(
      */
     fun paste() {
         val text = clipboardText()?.takeIf { it.isNotEmpty() } ?: return
+        insertText(text)
+    }
+
+    fun insertText(text: String) {
         dispatcher.commitText(text)
         lastAutocorrect = null
         refreshCandidates()

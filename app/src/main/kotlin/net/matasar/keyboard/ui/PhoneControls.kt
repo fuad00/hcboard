@@ -15,6 +15,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.emoji2.emojipicker.EmojiPickerView
 import androidx.emoji2.emojipicker.RecentEmojiProvider
 import net.matasar.keyboard.R
+import net.matasar.keyboard.ime.DictationState
 import net.matasar.keyboard.ime.KeyboardController
 import net.matasar.keyboard.layout.*
 import net.matasar.keyboard.ui.theme.LocalKeyboardColors
@@ -26,7 +27,21 @@ internal fun PhoneControls(controller: KeyboardController, actions: ToolbarActio
     val colors = LocalKeyboardColors.current
     val left = controller.globeSide == GlobeSide.LEFT
     Box(Modifier.fillMaxWidth().height(controlsHeight).absolutePadding(left = room.left, right = room.right)) {
-        if (controller.emojiOpen) {
+        if (controller.dictationState != DictationState.IDLE) {
+            val listening = controller.dictationState == DictationState.LISTENING
+            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.fill_cancel),
+                Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd)
+                    .size(48.dp).combinedClickable(onClick = actions::cancelDictation).padding(11.dp),
+                tint = colors.onKey)
+            Text(stringResource(if (listening) R.string.voice_listening else R.string.voice_processing),
+                color = colors.onKey, modifier = Modifier.align(Alignment.Center))
+            if (listening) {
+                Icon(painterResource(R.drawable.ic_check), stringResource(R.string.voice_stop),
+                    Modifier.align(if (left) Alignment.CenterEnd else Alignment.CenterStart)
+                        .size(48.dp).combinedClickable(onClick = actions::startVoiceInput).padding(10.dp),
+                    tint = colors.onKey)
+            }
+        } else if (controller.emojiOpen) {
             Text("ABC", color = colors.onKey, modifier = Modifier.align(Alignment.CenterStart)
                 .combinedClickable(onClick = { controller.emojiOpen = false }).padding(14.dp))
             Icon(painterResource(R.drawable.ic_backspace), stringResource(R.string.a11y_key_backspace),

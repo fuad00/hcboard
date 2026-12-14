@@ -93,9 +93,7 @@
     <string name="settings_always_show_toolbar">Always show toolbar buttons</string>
     <string name="settings_voice_input">Microphone button for voice input</string>
     <string name="settings_voice_keyboard">Voice keyboard</string>
-    <string name="settings_voice_keyboard_auto">Automatic</string>
     <string name="settings_voice_keyboard_hint">Only keyboards that are turned on in Android\'s keyboard settings are listed. Don\'t see yours? Turn it on there.</string>
-    <string name="settings_voice_keyboard_none">No voice keyboard is turned on, so the microphone button is hidden. Turn on Google voice typing, or another keyboard that offers voice input, in Android\'s keyboard settings.</string>
     <string name="settings_voice_keyboard_open">Android keyboard settings</string>
     <string name="settings_editing_shortcuts">Ctrl+A/C/V/X as select, copy, paste, cut in text fields</string>
     <string name="settings_double_tap_lock">Double-tap a modifier to lock it</string>
@@ -281,4 +279,14 @@
     <!-- Announced when the letters come up; the argument is the language's own name. -->
     <string name="a11y_layer_letters">Letters, %1$s</string>
     <string name="a11y_emoji">Emoji</string>
+    <string name="voice_local">GigaAM-Dev · Russian offline</string>
+    <string name="voice_import">Select GigaAM-Dev-Q8_0.gguf (255 MB) from your files. HCBoard verifies the file and keeps a private copy. Audio stays in memory on this device.</string>
+    <string name="voice_check">Verifying model…</string>
+    <string name="voice_permission">Allow microphone access in app settings to dictate locally.</string>
+    <string name="voice_invalid">Could not import the model. Check free space and select the original GigaAM-Dev-Q8_0.gguf file.</string>
+    <string name="voice_failed">Could not hear or transcribe speech. Please try again.</string>
+    <string name="voice_listening">Listening…</string>
+    <string name="voice_stop">Stop and insert</string>
+    <string name="voice_processing">Transcribing…</string>
+    <string name="voice_setup">Set up local dictation</string>
 </resources>
