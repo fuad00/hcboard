@@ -32,6 +32,60 @@ class KeyboardControllerTest {
     private val one = Key("1", KeyAction.Text("1", "!"), shiftedLabel = "!", fnAction = KeyAction.KeyCode(KeyEvent.KEYCODE_F1))
     private val capsKey = Key("Caps", KeyAction.CapsLock)
     private val tab = Key("Tab", KeyAction.KeyCode(KeyEvent.KEYCODE_TAB))
+    private fun tap(label: String) {
+        val keys = controller.phoneLayout.layer(controller.layer).rows.flatMap { it.keys }
+        controller.onKey(keys.first { it.label == label })
+    }
+
+    @Test
+    fun `space after digits or punctuation inserts one space and returns to letters`() {
+        for (text in listOf("123", "?", "!", ".", ",", "€", "#")) {
+            tap("123")
+            if (text == "€" || text == "#") tap("#+=")
+            for (c in text) tap(c.toString())
+            assertTrue(controller.layer != LayerId.LETTERS)
+            tap("English")
+            assertEquals(LayerId.LETTERS, controller.layer)
+        }
+        assertEquals("123 ? ! . , € # ", port.committed.joinToString(""))
+    }
+
+    @Test
+    fun `a space alone leaves either symbol page open`() {
+        tap("123")
+        tap("English")
+        assertEquals(LayerId.SYMBOLS, controller.layer)
+        tap("#+=")
+        tap("English")
+        assertEquals(LayerId.CODE, controller.layer)
+        assertEquals(listOf(" ", " "), port.committed)
+    }
+
+    @Test
+    fun `leaving a page or deleting a symbol cancels the return`() {
+        tap("123")
+        tap("?")
+        tap("ABC")
+        tap("123")
+        tap("English")
+        assertEquals(LayerId.SYMBOLS, controller.layer)
+        tap("7")
+        tap("backspace")
+        tap("English")
+        assertEquals(LayerId.SYMBOLS, controller.layer)
+    }
+
+    @Test
+    fun `Russian stays selected after a rouble and space`() {
+        controller.switchLanguage(Languages.russian)
+        tap("123")
+        tap("₽")
+        tap("Русский")
+        assertEquals(LayerId.LETTERS, controller.layer)
+        assertEquals(Languages.russian, controller.language)
+        assertEquals(listOf("₽", " "), port.committed)
+    }
+
     private val globeKey = Key("globe", KeyAction.SwitchLanguage)
 
     @Test

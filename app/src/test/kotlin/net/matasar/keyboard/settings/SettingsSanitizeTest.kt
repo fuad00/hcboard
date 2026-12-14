@@ -7,6 +7,13 @@ import kotlin.test.assertEquals
 
 class SettingsSanitizeTest {
 
+    @Test
+    fun `new installs leave zero space and explicit auto padding survives`() {
+        assertEquals(false, Settings().bottomPaddingAuto)
+        assertEquals(0, Settings().bottomPaddingDp)
+        assertEquals(true, Settings(bottomPaddingAuto = true).sanitized().bottomPaddingAuto)
+    }
+
     private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
     @Test
