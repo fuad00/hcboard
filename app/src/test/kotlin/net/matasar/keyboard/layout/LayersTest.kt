@@ -105,7 +105,7 @@ class LayersTest {
         for (layer in PhoneLayout.layers.values) {
             val keys = layer.rows.last().keys
             assertEquals(listOf(KeyAction.Emoji, KeyAction.Space, KeyAction.Enter), keys.drop(1).map { it.action })
-            assertEquals(listOf(1.5f, 1f, 6f, 1.5f), keys.map { it.width })
+            assertEquals(listOf(1.25f, 1.25f, 5f, 2.5f), keys.map { it.width })
         }
     }
 
@@ -141,12 +141,12 @@ class LayersTest {
     }
 
     @Test
-    fun `an address field swaps the comma for what an address needs, on every page`() {
+    fun `address shortcuts share the return area on every page`() {
         fun labels(marks: FieldMarks) =
             phoneLayout(Languages.english, withGlobe = true, marks = marks).layers.getValue(LayerId.LETTERS).rows[3].keys.map { it.label }
         assertEquals(listOf("123", "emoji", "English", "enter"), labels(FieldMarks.NONE))
-        assertEquals(listOf("123", "emoji", "@", "English", "enter"), labels(FieldMarks.EMAIL))
-        assertEquals(listOf("123", "emoji", "/", "English", "enter"), labels(FieldMarks.URL))
+        assertEquals(listOf("123", "emoji", "English", "@", "enter"), labels(FieldMarks.EMAIL))
+        assertEquals(listOf("123", "emoji", "English", "/", "enter"), labels(FieldMarks.URL))
         for (marks in FieldMarks.entries) {
             val layout = phoneLayout(Languages.ukrainian, withGlobe = false, marks = marks)
             for (layer in layout.layers.values) for (row in layer.rows) assertEquals(layer.units, row.totalUnits, 0.001f, "$marks ${layer.id}")

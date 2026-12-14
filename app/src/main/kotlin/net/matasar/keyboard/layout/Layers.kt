@@ -13,12 +13,14 @@ internal fun bottomRow(
     spaceLabel: String,
     marks: FieldMarks,
 ): Row {
-    val scale = units / 10f
-    val keys = mutableListOf(function(switchLabel, KeyAction.SwitchLayer(switchTo), 1.5f * scale))
-    keys += function("emoji", KeyAction.Emoji, scale, KeyIcon.EMOJI)
-    if (marks != FieldMarks.NONE) keys += function(marks.beforeSpace, KeyAction.Text(marks.beforeSpace), scale)
-    keys += spaceKey(units * (if (marks == FieldMarks.NONE) 6f else 5f) / 10f, spaceLabel)
-    keys += enterKey(1.5f * scale)
+    // Each side occupies a quarter of the row including its internal gaps.
+    val side = units / 4f
+    val keys = mutableListOf(function(switchLabel, KeyAction.SwitchLayer(switchTo), side / 2))
+    keys += function("emoji", KeyAction.Emoji, side / 2, KeyIcon.EMOJI)
+    keys += spaceKey(units / 2, spaceLabel)
+    val shortcut = if (marks == FieldMarks.NONE) 0f else units / 10f
+    if (shortcut > 0f) keys += function(marks.beforeSpace, KeyAction.Text(marks.beforeSpace), shortcut)
+    keys += enterKey(side - shortcut)
     return Row(keys)
 }
 
