@@ -40,7 +40,7 @@ data class Settings(
     val wideWidthOwn: Boolean = false,
     val wideWidthScale: Float = 1f,
     /** Whether the room under the keys follows what the window measures (the system's bar and buttons). */
-    val bottomPaddingAuto: Boolean = true,
+    val bottomPaddingAuto: Boolean = false,
     /** The room under the keys, in dp, when [bottomPaddingAuto] is off. */
     val bottomPaddingDp: Int = 0,
     val haptics: Boolean = true,
@@ -184,7 +184,7 @@ class Prefs(private val context: Context) {
             phoneBoardSide = p[PHONE_BOARD_SIDE]?.let { runCatching { BoardSide.valueOf(it) }.getOrNull() } ?: BoardSide.CENTRE,
             wideWidthOwn = p[WIDE_WIDTH_OWN] ?: false,
             wideWidthScale = (p[WIDE_WIDTH_SCALE] ?: 1f).coerceIn(0.7f, 1f),
-            bottomPaddingAuto = p[BOTTOM_PADDING_AUTO] ?: true,
+            bottomPaddingAuto = p[BOTTOM_PADDING_AUTO] ?: false,
             bottomPaddingDp = (p[BOTTOM_PADDING_DP] ?: 0).coerceIn(0, Settings.MAX_BOTTOM_PADDING_DP),
             haptics = p[HAPTICS] ?: true,
             numberRow = p[NUMBER_ROW] ?: false,
