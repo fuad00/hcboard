@@ -18,7 +18,7 @@ object Dimens {
     val sidePadding = 4.dp
     val topPadding = 8.dp
     val bottomPadding = 12.dp
-    val keyRadius = 10.dp
+    val keyRadius = 8.dp
     val toolbarHeight = 44.dp
     /** Word keys: Esc, Tab, Caps, Shift, the modifiers, F1-F12 under Fn, ?123, the space bar. */
     val labelSize = 14.sp
