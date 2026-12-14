@@ -8,7 +8,7 @@ The badges, downloads and screenshots in the original guide below refer to upstr
 - Tap the globe below the space bar to change languages, or hold it to choose one. Russian and English are enabled on a fresh install. The microphone opens the configured external voice keyboard when available.
 - Tap the smiley next to 123 to insert emoji. ABC closes the picker. The Android navigation bar remains separate.
 - The normal 123 page puts ₽ on the Russian keyboard and $ on the English keyboard. Both symbol pages centre the question mark between comma and exclamation mark. The second page has $ € £ in columns 7–9.
-- A space after a digit or symbol brings the letters back. Space alone keeps the current symbol page open.
+- A space after a digit, symbol or backspace brings the letters back. Space alone keeps the current symbol page open.
 - Bottom padding starts at 0 dp. Enable automatic padding in settings if system controls overlap the keys.
 - Turn off the optional number row to use two separate symbol pages. Numeric and password fields keep their dedicated number row.
 

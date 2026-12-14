@@ -73,7 +73,7 @@ class KeyboardController(
     private val main: CoroutineDispatcher? = null,
 ) {
     // Track intent without reading the editor or retaining typed characters.
-    private var symbolTyped = false
+    private var returnOnSpace = false
 
     var layer: LayerId by mutableStateOf(LayerId.LETTERS)
         private set
@@ -145,7 +145,7 @@ class KeyboardController(
         // Android echoes each switch back as a subtype change to the same language: that must not end a run of globe taps.
         if (to == language) return
         globeTapsInARow = false
-        symbolTyped = false
+        returnOnSpace = false
         previousLanguage = language
         language = to
         // The symbols and code pages are the same in every language, so a language picked there
@@ -296,7 +296,7 @@ class KeyboardController(
      * check that the text still ends as they left it before they act.
      */
     fun onRestartInput(info: EditorInfo?) {
-        symbolTyped = false
+        returnOnSpace = false
         startsAndRestarts++
         dispatcher.liftModifiers()
         dispatcher.resetCursor(info?.initialSelStart ?: -1, info?.initialSelEnd ?: -1)
@@ -460,7 +460,7 @@ class KeyboardController(
 
     /** The keyboard went away: the next time it shows, the strip is folded and offers nothing to add. */
     fun onKeyboardHidden() {
-        symbolTyped = false
+        returnOnSpace = false
         emojiOpen = false
         toolbarExpanded = false
         wordToAdd = null
@@ -619,7 +619,7 @@ class KeyboardController(
     fun showsIcon(key: Key): Boolean = fnLabel(key, shiftActive, fnActive) == null
 
     fun onStartInput(info: EditorInfo?) {
-        symbolTyped = false
+        returnOnSpace = false
         dispatcher.fieldLeft(fieldPackage)
         fieldPackage = info?.packageName
         // A macro follows its own Tab into the next field of the same app, never into another app.
@@ -658,7 +658,7 @@ class KeyboardController(
     }
 
     fun onFinishInput() {
-        symbolTyped = false
+        returnOnSpace = false
         dispatcher.fieldLeft(fieldPackage)
         // A macro never plays on into another field, unless it moved there itself with Tab or Enter.
         if (!awaitingFocusMove) stopMacro()
@@ -820,7 +820,8 @@ class KeyboardController(
     private val doubleTapWindowMs: Long get() = if (doubleTapLock) Latch.DOUBLE_TAP_WINDOW_MS else 0L
 
     fun onKey(key: Key) {
-        if (key.action == KeyAction.Backspace || key.action == KeyAction.Enter) symbolTyped = false
+        if (key.action == KeyAction.Enter) returnOnSpace = false
+        if (key.action == KeyAction.Backspace) returnOnSpace = layer != LayerId.LETTERS && !emojiOpen
         if (key.action != KeyAction.SwitchLanguage) globeTapsInARow = false
         wordToAdd = null
         passwordTyped = false
@@ -874,7 +875,7 @@ class KeyboardController(
             }
             is KeyAction.Text -> {
                 val text = if (shiftActive && action.shifted != null) action.shifted else action.text
-                symbolTyped = layer != LayerId.LETTERS && !emojiOpen && !modifiers.anyMetaActive
+                returnOnSpace = layer != LayerId.LETTERS && !emojiOpen && !modifiers.anyMetaActive
                 when {
                     modifiers.anyMetaActive -> sendCombo(text, key)
                     text in SEPARATORS -> commitSeparator(text)
@@ -895,8 +896,8 @@ class KeyboardController(
                     else -> {
                         commitSeparator(" ")
                         lastSpaceAt = clock()
-                        if (symbolTyped) layer = LayerId.LETTERS
-                        symbolTyped = false
+                        if (returnOnSpace) layer = LayerId.LETTERS
+                        returnOnSpace = false
                     }
                 }
                 afterKey()
@@ -917,7 +918,7 @@ class KeyboardController(
             }
             KeyAction.Shift -> onShiftTap()
             is KeyAction.SwitchLayer -> {
-                symbolTyped = false
+                returnOnSpace = false
                 layer = action.layer
             }
             is KeyAction.KeyCode -> {
@@ -1093,7 +1094,7 @@ class KeyboardController(
      */
     fun onKeyRepeat(key: Key): Boolean {
         if (repeatField != startsAndRestarts) return false
-        if (key.action == KeyAction.Backspace) symbolTyped = false
+        if (key.action == KeyAction.Backspace) returnOnSpace = layer != LayerId.LETTERS && !emojiOpen
         // As a tap does: Ctrl+Backspace held deletes a word per tick. Fn is the forward delete below.
         if (key.action == KeyAction.Backspace && modifiers.anyMetaActive && !fnActive) {
             dispatcher.sendKey(KeyEvent.KEYCODE_DEL, modifiers.metaState())
@@ -1479,7 +1480,7 @@ class KeyboardController(
 
     /** A chosen accent goes in like a letter: it consumes a one-shot shift. */
     fun commitAccent(text: String) {
-        symbolTyped = layer != LayerId.LETTERS
+        returnOnSpace = layer != LayerId.LETTERS
         lastSpaceAt = null
         dispatcher.commitText(text)
         lastAutocorrect = null

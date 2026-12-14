@@ -280,18 +280,20 @@ private fun LayerGrid(
             shouldSplit(feel.split, wide, hingeSeparating = hinge != null, phoneLandscape = isPhoneLandscape(configuration.screenWidthDp, configuration.screenHeightDp))
         }
         val base = if (wide) Dimens.wideSidePadding else Dimens.sidePadding
-        val sidePadding = SideRoom(left = base + room.left, right = base + room.right)
+        val insetX = if (wide) 0.dp else Dimens.keyGap / 2
+        val sidePadding = SideRoom(left = base + room.left - insetX, right = base + room.right - insetX)
         // The gaps follow the height setting too: keys shrunk to 80% under full-size gaps read as
         // small keys floating in space.
         val rowGap = (if (wide) Dimens.wideRowGap else Dimens.rowGap) * feel.heightScale
         // Short windows (a phone in landscape) get shorter keys so the whole board stays on screen.
+        val insetY = if (wide) 0.dp else rowGap / 2
         val rows = layer.rows.size + (if (controller.developerMode && !wide) 1 else 0)
         @SuppressLint("ConfigurationScreenWidthHeight")
         val budget = configuration.screenHeightDp.dp * Dimens.maxHeightFraction -
             Dimens.toolbarHeight - (if (wide) 0.dp else controlsHeight) - Dimens.topPadding - Dimens.bottomPadding - rowGap * (rows - 1)
         val keyHeight = minOf((if (wide) Dimens.wideKeyHeight else Dimens.keyHeight) * feel.heightScale, budget / rows)
         val unitWidth = if (split == null) {
-            (maxWidth - sidePadding.left - sidePadding.right - Dimens.keyGap * (layer.units.toInt() - 1)) / layer.units
+            (maxWidth - sidePadding.left - sidePadding.right - insetX * 2 - Dimens.keyGap * (layer.units.toInt() - 1)) / layer.units
         } else {
             with(density) {
                 splitUnit(
@@ -336,11 +338,11 @@ private fun LayerGrid(
                     listener = glideListener,
                     enabled = { glide.value },
                 )
-                .padding(top = Dimens.topPadding, bottom = Dimens.bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(rowGap),
+                .padding(top = Dimens.topPadding - insetY, bottom = Dimens.bottomPadding - insetY),
+            verticalArrangement = Arrangement.spacedBy(if (wide) rowGap else 0.dp),
         ) {
             if (controller.developerMode && !wide) {
-                ModifierStrip(controller, feel, callbacks, unitWidth, keyHeight = keyHeight, sidePadding = sidePadding)
+                ModifierStrip(controller, feel, callbacks, unitWidth, Modifier.padding(horizontal = insetX, vertical = insetY), keyHeight = keyHeight, sidePadding = sidePadding)
             }
             val keyButton: @Composable (Key) -> Unit = { key ->
                 KeyButton(
@@ -349,6 +351,8 @@ private fun LayerGrid(
                     icon = iconFor(key, controller),
                     visual = visualFor(key, controller, colors),
                     height = keyHeight,
+                    horizontalInset = insetX,
+                    verticalInset = insetY,
                     callbacks = callbacks,
                     haptics = feel.haptics,
                     showLabel = !controller.trackpad,
@@ -376,7 +380,11 @@ private fun LayerGrid(
                 // row whose keys change is simply rebuilt.
                 for (row in layer.rows) {
                     key(row) {
-                        KeyRow(row = row, unitWidth = unitWidth, gap = Dimens.keyGap, modifier = Modifier.absolutePadding(left = sidePadding.left, right = sidePadding.right), onGrid = !wide, content = keyButton)
+                        KeyRow(
+                            row = row, unitWidth = unitWidth + insetX * 2, gap = if (wide) Dimens.keyGap else 0.dp,
+                            modifier = Modifier.absolutePadding(left = sidePadding.left, right = sidePadding.right),
+                            onGrid = !wide, content = keyButton,
+                        )
                     }
                 }
             } else {
@@ -407,12 +415,14 @@ private class KeyScreenCallbacks(
     private val feel: KeyboardFeel,
     private val trackpadStepPx: Float,
 ) : KeyCallbacks {
+    private val taps = TapOrder(controller::onKey)
     private var lastX = 0f
 
     /** Whether the 60% board is showing: only there is a key's shifted symbol printed on it. */
     var wideBoard = false
 
     override fun onPressStart(key: Key, bounds: Rect) {
+        taps.down(key)
         if (key.action is KeyAction.Modifier) controller.onModifierPressStart(key)
         if (controller.repeats(key)) controller.onRepeatPressStart()
         if (feel.previews && !controller.passwordField && key.showsPreview() && !controller.repeats(key)) {
@@ -420,17 +430,19 @@ private class KeyScreenCallbacks(
         }
     }
 
-    override fun onPressEnd(key: Key) {
+    override fun onPressEnd(key: Key, tap: Boolean) {
         if (key.action is KeyAction.Modifier) controller.onModifierPressEnd(key)
         controller.onRepeatPressEnd(key)
         popups.preview = null
+        taps.end(key, tap)
     }
 
     override fun onTap(key: Key) = controller.onKey(key)
 
     override fun onLongPress(key: Key, bounds: Rect): LongPressResult {
+        if (!taps.canHold(key)) return LongPressResult.HANDLED
         val accents = controller.accentsFor(key)
-        return when {
+        val result = when {
             accents.isNotEmpty() -> {
                 popups.preview = null
                 popups.accents = AccentChoice(bounds, accents, selected = 0)
@@ -460,6 +472,8 @@ private class KeyScreenCallbacks(
                 }
             }
         }
+        if (result != LongPressResult.NONE) taps.end(key, tap = false)
+        return result
     }
 
     override fun onLongPressMove(key: Key, rootPosition: Offset) {
@@ -487,7 +501,7 @@ private class KeyScreenCallbacks(
         if (controller.trackpad) controller.endTrackpad()
     }
 
-    override fun onRepeat(key: Key) = controller.onKeyRepeat(key)
+    override fun onRepeat(key: Key) = taps.startRepeat(key) && controller.onKeyRepeat(key)
 
     private fun cellPx() = PopupMetrics.accentCell.value * popups.density
     private fun paddingPx() = PopupMetrics.accentPadding.value * popups.density

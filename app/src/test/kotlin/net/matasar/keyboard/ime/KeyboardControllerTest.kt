@@ -62,7 +62,7 @@ class KeyboardControllerTest {
     }
 
     @Test
-    fun `leaving a page or deleting a symbol cancels the return`() {
+    fun `a fresh page stays open but deleting a symbol arms the return`() {
         tap("123")
         tap("?")
         tap("ABC")
@@ -72,7 +72,20 @@ class KeyboardControllerTest {
         tap("7")
         tap("backspace")
         tap("English")
-        assertEquals(LayerId.SYMBOLS, controller.layer)
+        assertEquals(LayerId.LETTERS, controller.layer)
+    }
+
+    @Test
+    fun `deletion alone followed by a space returns from both symbol pages`() {
+        for (second in listOf(false, true)) {
+            tap("a")
+            tap("123")
+            if (second) tap("#+=")
+            tap("backspace")
+            tap("English")
+            assertEquals(LayerId.LETTERS, controller.layer)
+            assertEquals(" ", port.committed.last())
+        }
     }
 
     @Test

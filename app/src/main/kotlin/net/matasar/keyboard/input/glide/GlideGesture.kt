@@ -40,7 +40,9 @@ class GlideGesture(
                 points += GlidePoint(x, y)
                 val first = points.first()
                 val travelled = distance(first.x, first.y, x, y)
-                val travelledFar = travelled >= keyWidthPx * START_FRACTION
+                // A flick during a short tap needs more evidence than an intentional drag.
+                val threshold = if (timeMs - downTimeMs < 75L) 1.5f else START_FRACTION
+                val travelledFar = travelled >= keyWidthPx * threshold
                 val setOff = travelled >= keyWidthPx * MOVED_FRACTION
                 val leftStartKey = keyUnder != null && keyUnder != startKey
                 state = when {
