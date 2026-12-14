@@ -23,7 +23,7 @@ forms. Type or glide across the letters, pick a word from the strip above the ke
 of space fix the typo you just made — in any of ten languages, with the phone's own colours,
 light or dark.
 
-When you need more than letters, it is already there. Unfold the phone or pick up a tablet and you
+With Developer mode enabled, unfold the phone or pick up a tablet and you
 get a full 60% layout: Esc, Tab, Caps, Ctrl, Alt, Meta, the symbols printed on the keys and F1–F12
 behind Fn. On a phone, Developer mode under the toolbar's gear adds the same keys as a strip above
 any layer. Ctrl+C in a terminal is a real Ctrl+C, so an SSH session or Termux behaves like a computer.
@@ -59,9 +59,10 @@ from the password manager you already use, and the keyboard never shows or keeps
 
 - **The iPhone's layout, in Material:** each language's letters sit where the iPhone puts them
   (Russian leaves ъ to a long press on ь; Ukrainian has its apostrophe on the page and ґ on a
-  long press on г), the bottom row is ?123, the globe, comma, space, period and return, and
+  long press on г), the bottom row has 123, emoji, space and return, and
   the symbol pages are the iPhone's 123 and #+=. Two quick spaces after a word type a full stop
-  and a space; e-mail and web address fields have `@` or `/` where the comma is.
+  and a space; e-mail and web address fields have `@` or `/` beside the space bar.
+  Both symbol pages put `. , ? ! '` in the third row. The emoji picker keeps no recent history.
 - **Glide typing** across the letters of every language, each with its own bundled word list.
 - **Word suggestions** while you type: the word as typed, its correction and completions, in the
   toolbar behind a chevron. Space applies the highlighted correction and one backspace takes it
@@ -109,9 +110,10 @@ from the password manager you already use, and the keyboard never shows or keeps
   under the theme.
 - **A toolbar that stays out of the way:** the gear (Developer mode, the number row and Settings,
   the same sheet on every board, with the phone-only switches dimmed on a wide one), your password
-  manager and your macros on the left; the microphone (when a voice keyboard such as Google voice
+  manager and your macros on the left; the microphone (below the keys on the phone layout,
+  in the toolbar on the PC layout, when a voice keyboard such as Google voice
   typing is enabled; Settings picks which one when you have several, or turns the button off),
-  paste and hide on the right. On a phone the left buttons fold behind a › until you tap it, and
+  with paste and hide on the right. On a phone the left buttons fold behind a › until you tap it, and
   fold again when the keyboard hides (turn on Always show toolbar buttons, in Settings or the
   gear's sheet, to keep them); wide screens always show them. While you type a word, its
   suggestions take the whole strip; the chevron closes them.
@@ -119,14 +121,14 @@ from the password manager you already use, and the keyboard never shows or keeps
   can also fill a login into the field in front of you, open the manager, or change which one
   Android uses.
 - **Fits your hands:** set the keyboard's height and width, a narrowed phone keyboard against
-  the left or right edge for one thumb, a width of its own for the wide keyboard, the globe beside
-  123 or beside return, the space under the keys (or let it follow the system bar), the haptic
+  the left or right edge for one thumb, a width of its own for the wide keyboard, the globe on
+  the left or right below the keys, the space under the keys (or let it follow the system bar), the haptic
   tick and the key preview in Settings, and try each change in
   the field at the bottom of the screen, or in its password field.
 
 ## When you want to tinker
 
-- **A 60% board on wide screens.** Foldables and tablets get every key of a standard 60% layout:
+- **A 60% board on wide screens.** Enable Developer mode on a foldable or tablet for the full layout.
   the letters sit on the ANSI slots of the current language, punctuation that a long alphabet
   displaces stays reachable through Fn, and both Cyrillic layouts fill the top row (ї, ъ). Its
   edges are balanced so the letters sit nearer the middle of the screen, and it can split into a

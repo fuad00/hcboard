@@ -34,9 +34,9 @@ data class Language(
         get() = maxOf(phoneRows[0].length, phoneRows[1].length, phoneRows[2].length + MIN_EDGE_KEYS).toFloat()
 
     /**
-     * The letters layer for this language, with a globe key when more than one language is
-     * enabled, the digits across the top when [numberRow] asks for them, and an address field's
-     * [marks] beside the space bar, and the globe on its [globeSide] of the bottom row.
+     * The letters layer for this language. The globe is in the separate controls row.
+     * Digits go across the top when [numberRow] asks for them, and an address field keeps its
+     * [marks] beside the space bar.
      */
     fun lettersLayer(withGlobe: Boolean, numberRow: Boolean = false, marks: FieldMarks = FieldMarks.NONE, globeSide: GlobeSide = GlobeSide.LEFT): Layer {
         val units = units
@@ -52,9 +52,9 @@ data class Language(
                 row(*phoneKeys(0), leading = (units - phoneRows[0].length) / 2f, trailing = (units - phoneRows[0].length) / 2f),
                 row(*phoneKeys(1), leading = (units - phoneRows[1].length) / 2f, trailing = (units - phoneRows[1].length) / 2f),
                 Row(listOf(shiftKey(edge), *phoneKeys(2), backspaceKey(edge)), innerGapUnits = side - edge),
-                // ?123 opens the digits and the marks, as on Gboard; with the digits on this page,
+                // 123 opens the digits and the marks, as on Gboard; with the digits on this page,
                 // the key opens symbols only, and says so.
-                bottomRow(LayerId.SYMBOLS, if (numberRow) "#+=" else "?123", units, nativeName, withGlobe, marks, globeSide),
+                bottomRow(LayerId.SYMBOLS, if (numberRow) "#+=" else "123", units, nativeName, marks),
             ),
         )
     }

@@ -64,9 +64,9 @@ fun SettingsSheet(
         SheetRow(
             icon = R.drawable.ic_code,
             title = "Developer mode",
-            subtitle = if (wide) PHONE_ONLY else "Ctrl, Alt, Fn and arrows above the keys",
+            subtitle = "PC layout on wide screens, extra controls on phones",
             onClick = onToggleDeveloperMode,
-            enabled = !wide,
+            enabled = true,
         ) {
             // Shows the state only: the row takes the tap, so there is one target, not two. A
             // switch without a callback says nothing to TalkBack, so the state is spelled out

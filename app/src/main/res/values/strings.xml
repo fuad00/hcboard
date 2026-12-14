@@ -192,7 +192,7 @@
     <string name="languages_globe_side">Globe position</string>
     <string name="languages_globe_side_left">Left</string>
     <string name="languages_globe_side_right">Right</string>
-    <string name="languages_globe_side_hint">Left puts the globe beside 123, as on an iPhone; Right puts it beside return. On the phone keyboard only: the wide keyboard keeps the globe where it is. Switch a second language on to choose.</string>
+    <string name="languages_globe_side_hint">Choose which side of the lower bar switches languages. The microphone sits on the opposite side.</string>
     <string name="languages_globe_tap">Globe key</string>
     <string name="languages_globe_tap_last_used">Last used</string>
     <string name="languages_globe_tap_next">Next language</string>
@@ -280,4 +280,5 @@
     <string name="a11y_state_locked">Locked</string>
     <!-- Announced when the letters come up; the argument is the language's own name. -->
     <string name="a11y_layer_letters">Letters, %1$s</string>
+    <string name="a11y_emoji">Emoji</string>
 </resources>

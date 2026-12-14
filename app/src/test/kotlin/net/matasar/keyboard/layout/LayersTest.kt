@@ -29,7 +29,7 @@ class LayersTest {
             val plainRows = plain.layers.getValue(LayerId.LETTERS).rows
             assertEquals(plainRows.dropLast(1), letters.rows.drop(1).dropLast(1), language.tag)
             assertEquals("#+=", letters.rows.last().keys.first().label)
-            assertEquals("?123", plainRows.last().keys.first().label)
+            assertEquals("123", plainRows.last().keys.first().label)
             assertEquals(symbolsBesideDigitsLayer(language.nativeName, withGlobe = true), withDigits.layers.getValue(LayerId.SYMBOLS))
             assertEquals(plain.layers.getValue(LayerId.CODE), withDigits.layers.getValue(LayerId.CODE))
         }
@@ -40,7 +40,7 @@ class LayersTest {
         val page = symbolsBesideDigitsLayer("English", withGlobe = false)
         val labels = page.rows.flatMap { it.keys }.map { it.label }
         assertTrue(labels.none { it.length == 1 && it[0].isDigit() })
-        for (symbol in "-/:;()$&@\"[]{}#%^*+=_\\|~<>€£¥•`?!'…") assertTrue(symbol.toString() in labels, "missing $symbol")
+        for (symbol in "-/:;()$&@\"[]{}#%^*+=_\\|~<>$€£•.,?!'") assertTrue(symbol.toString() in labels, "missing $symbol")
         assertEquals(5, page.rows.size)
         assertEquals(phoneLayout(Languages.english, withGlobe = false, numberRow = true).layers.getValue(LayerId.LETTERS).rows.size, page.rows.size)
         for (row in page.rows) assertEquals(10f, row.totalUnits, 0.001f)
@@ -62,7 +62,7 @@ class LayersTest {
     @Test
     fun `layers link to each other the way the iPhone's do`() {
         assertEquals(KeyAction.SwitchLayer(LayerId.SYMBOLS), LettersLayer.rows[3].keys[0].action)
-        assertEquals("?123", LettersLayer.rows[3].keys[0].label)
+        assertEquals("123", LettersLayer.rows[3].keys[0].label)
         assertEquals(KeyAction.SwitchLayer(LayerId.CODE), SymbolsLayer.rows[2].keys[0].action)
         assertEquals("#+=", SymbolsLayer.rows[2].keys[0].label)
         assertEquals(KeyAction.SwitchLayer(LayerId.SYMBOLS), CodeLayer.rows[2].keys[0].action)
@@ -72,12 +72,16 @@ class LayersTest {
     }
 
     @Test
-    fun `comma and period are only on the bottom row of a symbol page`() {
-        for (page in listOf(SymbolsLayer, CodeLayer, symbolsBesideDigitsLayer("English", withGlobe = false))) {
-            val above = page.rows.dropLast(1).flatMap { it.keys }.map { it.label }
-            assertTrue(above.none { it == "." || it == "," }, "${page.id}: $above")
-            assertEquals(1, page.rows.last().keys.count { it.label == "." })
-            assertEquals(1, page.rows.last().keys.count { it.label == "," })
+    fun `punctuation is centred and the currency follows the active language`() {
+        for ((lang, currency) in listOf(Languages.russian to "₽", Languages.english to "$")) {
+            val board = phoneLayout(lang, true)
+            assertEquals(KeyAction.Text(currency), board.layer(LayerId.SYMBOLS).rows[1].keys[6].action)
+            assertEquals(listOf("$", "€", "£"), board.layer(LayerId.CODE).rows[1].keys.slice(6..8).map { it.label })
+            for (id in listOf(LayerId.SYMBOLS, LayerId.CODE)) {
+                val row = board.layer(id).rows[2].keys
+                assertEquals(listOf(".", ",", "?", "!", "'"), row.slice(1..5).map { it.label })
+                assertEquals(5f, row.take(3).sumOf { it.width.toDouble() }.toFloat() + row[3].width / 2, 0.001f)
+            }
         }
     }
 
@@ -86,10 +90,10 @@ class LayersTest {
         fun labels(layer: Layer, index: Int) = layer.rows[index].keys.joinToString(" ") { it.label }
         assertEquals("1 2 3 4 5 6 7 8 9 0", labels(SymbolsLayer, 0))
         assertEquals("- / : ; ( ) $ & @ \"", labels(SymbolsLayer, 1))
-        assertEquals("#+= ? ! ' * # backspace", labels(SymbolsLayer, 2))
+        assertEquals("#+= . , ? ! ' backspace", labels(SymbolsLayer, 2))
         assertEquals("[ ] { } # % ^ * + =", labels(CodeLayer, 0))
-        assertEquals("_ \\ | ~ < > € £ ¥ •", labels(CodeLayer, 1))
-        assertEquals("123 ? ! ' ` … backspace", labels(CodeLayer, 2))
+        assertEquals("_ \\ | ~ < > $ € £ •", labels(CodeLayer, 1))
+        assertEquals("123 . , ? ! ' backspace", labels(CodeLayer, 2))
         // What the two pages leave out is a long press away.
         val apostrophe = SymbolsLayer.rows[2].keys.first { it.label == "'" }
         assertEquals("`", apostrophe.longPress.first())
@@ -97,21 +101,12 @@ class LayersTest {
     }
 
     @Test
-    fun `the letters bottom row is switch, comma, globe, space, period and a return`() {
-        val plain = LettersLayer.rows[3].keys
-        assertEquals(
-            listOf(KeyAction.SwitchLayer(LayerId.SYMBOLS), KeyAction.Text(","), KeyAction.Space, KeyAction.Text("."), KeyAction.Enter),
-            plain.map { it.action },
-        )
-        assertEquals(listOf(1.5f, 1f, 5f, 1f, 1.5f), plain.map { it.width })
-        val globe = Languages.english.lettersLayer(withGlobe = true).rows[3].keys
-        assertEquals(listOf("?123", "globe", ",", "English", ".", "enter"), globe.map { it.label })
-        assertEquals(listOf(1.5f, 1f, 1f, 4f, 1f, 1.5f), globe.map { it.width })
-        // On English the page key is as wide as Shift, and the return as backspace.
-        val shiftRow = LettersLayer.rows[2].keys
-        assertEquals(shiftRow.first().width, plain.first().width)
-        assertEquals(shiftRow.last().width, plain.last().width)
-        assertEquals(listOf("ABC", ",", "English", ".", "enter"), SymbolsLayer.rows[3].keys.map { it.label })
+    fun `emoji replaces the globe and punctuation leaves room for space`() {
+        for (layer in PhoneLayout.layers.values) {
+            val keys = layer.rows.last().keys
+            assertEquals(listOf(KeyAction.Emoji, KeyAction.Space, KeyAction.Enter), keys.drop(1).map { it.action })
+            assertEquals(listOf(1.25f, 1.25f, 5f, 2.5f), keys.map { it.width })
+        }
     }
 
     @Test
@@ -133,18 +128,8 @@ class LayersTest {
     }
 
     @Test
-    fun `on the right the globe sits between the period and return, on every page, at the same width`() {
-        val layout = phoneLayout(Languages.english, withGlobe = true, globeSide = GlobeSide.RIGHT)
-        assertEquals(listOf("?123", ",", "English", ".", "globe", "enter"), layout.layer(LayerId.LETTERS).rows.last().keys.map { it.label })
-        assertEquals(listOf("ABC", ",", "English", ".", "globe", "enter"), layout.layer(LayerId.SYMBOLS).rows.last().keys.map { it.label })
-        assertEquals(listOf("ABC", ",", "English", ".", "globe", "enter"), layout.layer(LayerId.CODE).rows.last().keys.map { it.label })
-        assertEquals(listOf(1.5f, 1f, 4f, 1f, 1f, 1.5f), layout.layer(LayerId.LETTERS).rows.last().keys.map { it.width })
-        // On English its edges are still the Shift row's: the comma ends with z, the period with n,
-        // the globe with m and return with backspace.
-        fun ends(row: Row) = row.keys.runningFold(0f) { x, key -> x + key.width }.drop(1)
-        val shiftRow = ends(LettersLayer.rows[2])
-        val bottom = ends(layout.layer(LayerId.LETTERS).rows.last())
-        assertEquals(listOf(shiftRow[0], shiftRow[1], shiftRow[6], shiftRow[7], shiftRow[8]), bottom.filterIndexed { i, _ -> i != 2 })
+    fun `globe position never moves the emoji or space keys`() {
+        assertEquals(phoneLayout(Languages.english, true), phoneLayout(Languages.english, true, globeSide = GlobeSide.RIGHT))
     }
 
     @Test
@@ -156,12 +141,12 @@ class LayersTest {
     }
 
     @Test
-    fun `an address field swaps the comma for what an address needs, on every page`() {
+    fun `address shortcuts share the return area on every page`() {
         fun labels(marks: FieldMarks) =
             phoneLayout(Languages.english, withGlobe = true, marks = marks).layers.getValue(LayerId.LETTERS).rows[3].keys.map { it.label }
-        assertEquals(listOf("?123", "globe", ",", "English", ".", "enter"), labels(FieldMarks.NONE))
-        assertEquals(listOf("?123", "globe", "@", "English", ".", "enter"), labels(FieldMarks.EMAIL))
-        assertEquals(listOf("?123", "globe", "/", "English", ".", "enter"), labels(FieldMarks.URL))
+        assertEquals(listOf("123", "emoji", "English", "enter"), labels(FieldMarks.NONE))
+        assertEquals(listOf("123", "emoji", "English", "@", "enter"), labels(FieldMarks.EMAIL))
+        assertEquals(listOf("123", "emoji", "English", "/", "enter"), labels(FieldMarks.URL))
         for (marks in FieldMarks.entries) {
             val layout = phoneLayout(Languages.ukrainian, withGlobe = false, marks = marks)
             for (layer in layout.layers.values) for (row in layer.rows) assertEquals(layer.units, row.totalUnits, 0.001f, "$marks ${layer.id}")
