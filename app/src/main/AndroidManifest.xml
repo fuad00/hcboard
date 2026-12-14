@@ -8,6 +8,9 @@
          only through exported services; the managers below are named as well, because one that
          keeps its services unexported (Enpass does) would stay hidden, and the sheet would drop
          the user's choice and list every other manager instead. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
     <queries>
         <intent>
             <action android:name="android.service.autofill.AutofillService" />
@@ -35,6 +38,11 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <activity android:name=".ime.VoiceSetupActivity"
+            android:theme="@android:style/Theme.Material.Dialog.NoActionBar"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden"
+            android:excludeFromRecents="true" android:exported="false" />
 
         <activity
             android:name=".onboarding.EnableActivity"

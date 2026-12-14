@@ -53,6 +53,7 @@ interface ToolbarActions {
     fun toggleNumberRow()
     fun pasteClipboard()
     fun startVoiceInput()
+    fun cancelDictation() {}
     fun openSettings()
     fun hideKeyboard()
 }

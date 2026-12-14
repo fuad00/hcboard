@@ -49,9 +49,9 @@ data class Settings(
     val previews: Boolean = true,
     /** On a phone, the strip's settings, passwords and macros fold behind a chevron until tapped. */
     val foldToolbar: Boolean = true,
-    /** The strip's mic, which hands dictation to a voice keyboard; off for those who never want it. */
+    /** Whether the keyboard shows the microphone. */
     val voiceInput: Boolean = true,
-    /** The keyboard the mic hands off to, by input method id; null picks one automatically. */
+    /** The keyboard the mic hands off to, by input method id; null uses local dictation. */
     val voiceKeyboard: String? = null,
     val theme: ThemeChoice = ThemeChoice.SYSTEM,
     /** The highlight colour: the phone's palette, or one of the swatches. */

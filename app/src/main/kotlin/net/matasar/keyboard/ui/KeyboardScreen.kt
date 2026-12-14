@@ -150,7 +150,7 @@ fun KeyboardScreen(
                     LayerGrid(controller, feel, popups, room, hinge)
                     if (!wide && controller.emojiOpen) EmojiPanel(controller, Modifier.matchParentSize())
                 }
-                if (!wide) PhoneControls(controller, actions, room)
+                if (!wide || controller.dictationState != net.matasar.keyboard.ime.DictationState.IDLE) PhoneControls(controller, actions, room)
             }
         }
         PopupLayer(popups)
