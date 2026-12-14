@@ -286,8 +286,8 @@ android {
         externalNativeBuild.cmake {
             arguments += listOf("-DANDROID_STL=c++_static", "-DGGML_NATIVE=OFF")
         }
-        versionCode = 22
-        versionName = "5.6.2-beta01"
+        versionCode = 25
+        versionName = "5.6.2"
         // The commit a build came from, for the diagnostics on the settings screen. CI sets
         // HCBOARD_COMMIT (a pull request's head, not GitHub's merge commit); anything that is not
         // a full hash, including no variable at all, reads "local build". Checked, because it is

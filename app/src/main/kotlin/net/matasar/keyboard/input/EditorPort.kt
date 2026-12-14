@@ -41,14 +41,17 @@ interface EditorPort {
     fun batch(edits: () -> Unit)
 }
 
-class AndroidEditorPort(private val connection: () -> InputConnection?) : EditorPort {
+class AndroidEditorPort(
+    private val editDraft: (String, Int) -> Boolean = { _, _ -> false },
+    private val connection: () -> InputConnection?,
+) : EditorPort {
 
     override fun commitText(text: CharSequence) {
-        connection()?.commitText(text, 1)
+        if (!editDraft(text.toString(), 0)) connection()?.commitText(text, 1)
     }
 
     override fun deleteSurroundingText(before: Int, after: Int) {
-        connection()?.deleteSurroundingText(before, after)
+        if (after != 0 || !editDraft("", before)) connection()?.deleteSurroundingText(before, after)
     }
 
     override fun textBeforeCursor(length: Int): CharSequence? = connection()?.getTextBeforeCursor(length, 0)

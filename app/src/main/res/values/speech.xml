@@ -50,4 +50,6 @@
     <string name="settings_voice_keyboard_hint">External keyboards have their own privacy policies. Enable them in Android settings.</string>
     <string name="settings_voice_keyboard_open">Android keyboard settings</string>
     <string name="voice_variants">Q8_0 is recommended for speed. Q5_K_M uses less memory. Import one English model at a time.</string>
+    <string name="paste_image">Paste image</string>
+    <string name="image_unavailable">Cannot paste an image here. Finish dictation or try an app that accepts images.</string>
 </resources>

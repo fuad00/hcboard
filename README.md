@@ -8,6 +8,8 @@ The badges, downloads and screenshots in the original guide below refer to upstr
 
 **Select all** is next to Paste in the toolbar. It stays available beside word suggestions and uses the current editor’s selection command without reading the clipboard. It is hidden in terminals and during dictation.
 
+**Paste images** from the current Android clipboard by tapping the thumbnail in the toolbar or the highlighted Paste button. The receiving app must support images. The keyboard keeps no clipboard history and hides previews in private fields.
+
 ## Offline dictation in English and Russian
 
 A tap on the microphone starts a local session. **Automatic** follows the keyboard layout at that moment. English selects Parakeet Unified English. Russian and other layouts keep the previous GigaAM-Dev default. To dictate English while typing in Russian, choose **English** under **Settings → Voice input → Dictation language**. The choice stays fixed until the recording ends.
@@ -28,7 +30,9 @@ A tap on the microphone starts a local session. **Automatic** follows the keyboa
 
 ### Dictate
 
-Tap the microphone and wait for the listening indicator. The bar shows the active language and model. Tap the check mark to confirm or the cross to discard the current draft. Recording continues across internal audio windows until stopped or cancelled. Long stretches without pauses may produce errors near a split.
+Tap the microphone and wait for the listening indicator. The bar shows the active language and model. Tap the check mark to stop recording and insert the final text. The toolbar’s Hide keyboard button also finishes transcription before closing. If the editor loses focus, text already shown in the field stays there. Pending audio is never sent to another field. Long stretches without pauses may produce errors near a split.
+
+**Typing during dictation.** In an ordinary empty or unselected text field, type punctuation or words while the red Listening indicator is visible. Continue speaking without restarting the microphone. The spinner shows setup or final transcription. The check mark keeps both speech and manual edits.
 
 **Live dictation** shows drafts in the active app, which may read them before confirmation. Turn it off to send only the confirmed text. Terminals and selected text use a keyboard preview. Password fields and editors opting out of voice input hide the mic. Russian dictation skips steady background noise and omits an automatic final period. It filters standalone Latin “Okay” and “Mm-hmm” from the Russian recognizer, including intentional uses. Cyrillic “окей” and English dictation are unaffected. Say “точка” to request one. The keyboard rechecks ambiguous endings, but a spoken command can still be missed. Internal punctuation, questions and exclamations are preserved. External voice keyboards remain an explicit choice and have their own privacy policies.
 

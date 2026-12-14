@@ -122,7 +122,12 @@ fun KeyboardScreen(
                     .padding(bottom = bottomInset),
             ) {
                 val chipText = if (controller.trackpad) "Move cursor" else controller.modifiers.chipText()
+                val image = controller.clipboardImage?.takeIf {
+                    controller.dictationState == net.matasar.keyboard.ime.DictationState.IDLE &&
+                        controller.suggestions.isEmpty() && chipText == null
+                }
                 Toolbar(
+                    imageAvailable = image != null,
                     modifier = Modifier
                         .background(colors.toolbar)
                         .absolutePadding(left = room.left, right = room.right),
@@ -140,6 +145,7 @@ fun KeyboardScreen(
                     // The password manager's chips win the toolbar; word candidates take it next, and
                     // the offer to add a kept word stands in the middle once they are gone.
                     center = when {
+                        image != null -> ({ ImageChip(image, actions::pasteImage) })
                         controller.suggestions.isNotEmpty() -> ({ SuggestionStrip(controller.suggestions) })
                         chipText == null -> controller.wordToAdd?.let { word -> { AddWordOffer(word, controller::addWord) } }
                         else -> null

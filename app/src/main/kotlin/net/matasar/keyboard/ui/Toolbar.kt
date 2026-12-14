@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,9 +54,10 @@ interface ToolbarActions {
     fun toggleToolbarAlwaysShown()
     fun toggleNumberRow()
     fun selectAll()
+    fun pasteImage()
     fun pasteClipboard()
     fun startVoiceInput()
-    fun cancelDictation() {}
+    fun finishDictation()
     fun openSettings()
     fun hideKeyboard()
 }
@@ -84,6 +86,7 @@ fun Toolbar(
     /** Whether the mic shows, first of the right-hand buttons. */
     voice: Boolean = false,
     showSelectAll: Boolean = true,
+    imageAvailable: Boolean = false,
     /** Whether the left buttons may fold behind a chevron: on the phone board, never on the wide one. */
     collapsible: Boolean = false,
     /** Whether they are unfolded; an open sheet unfolds them too, so its button stays in sight. */
@@ -116,6 +119,14 @@ fun Toolbar(
             }
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 when {
+                    imageAvailable && center != null -> BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        // Balance the unequal button groups without overlapping either one.
+                        val left = if (showButtons) 128.dp else 40.dp
+                        val right = 84.dp + (if (voice) 44.dp else 0.dp) + (if (showSelectAll) 44.dp else 0.dp)
+                        val width = minOf(82.dp, maxWidth)
+                        val start = ((maxWidth - width + right - left) / 2).coerceIn(0.dp, maxWidth - width)
+                        Box(Modifier.padding(start = start).width(width)) { center() }
+                    }
                     center != null -> center()
                     chipText != null -> ModifierChip(chipText)
                 }
@@ -125,7 +136,7 @@ fun Toolbar(
                     ToolbarButton(R.drawable.ic_mic, "Voice input", haptics = haptics) { actions.startVoiceInput() }
                 }
                 if (showSelectAll) SelectAllButton(actions, haptics)
-                ToolbarButton(R.drawable.ic_clipboard, "Paste", haptics = haptics) { actions.pasteClipboard() }
+                ToolbarButton(R.drawable.ic_clipboard, "Paste", active = imageAvailable, haptics = haptics) { actions.pasteClipboard() }
                 ToolbarButton(R.drawable.ic_keyboard_hide, "Hide keyboard", haptics = haptics) { actions.hideKeyboard() }
             }
         }

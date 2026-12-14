@@ -3,7 +3,7 @@ package net.matasar.keyboard.ime
 internal const val AUDIO_RATE = 16000
 internal const val FRAME = AUDIO_RATE / 25
 
-internal data class SpeechWindow(val audio: FloatArray, val final: Boolean)
+internal data class SpeechWindow(val audio: FloatArray, val final: Boolean, val segment: Int = 0)
 
 /** Keep only the current phrase. Prefer a pause, otherwise split at the
  * quietest 40 ms frame in the last two seconds, retaining the entire tail. */
