@@ -12,6 +12,7 @@ import net.matasar.keyboard.layout.KeyAction
 internal class TapOrder(private val dispatch: (Key) -> Unit) {
     private val pending = ArrayList<Key>(4)
     private var repeating: Key? = null
+    val hasPending get() = pending.isNotEmpty()
 
     private fun ordered(key: Key) = when (key.action) {
         is KeyAction.Letter, is KeyAction.Text, KeyAction.Space, KeyAction.Enter, KeyAction.Backspace -> true

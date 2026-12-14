@@ -75,6 +75,17 @@ class KeyboardController(
     // Track intent without reading the editor or retaining typed characters.
     private var returnOnSpace = false
 
+    var returnToLetters: Boolean = false
+        set(value) {
+            field = value
+            if (!value) returnOnSpace = false
+        }
+
+    private fun canReturnOnSpace(): Boolean =
+        returnToLetters && layer != LayerId.LETTERS && !terminalField && fieldKind != FieldKind.NUMBER &&
+            fieldInputType?.and(InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_NUMBER &&
+            !modifiers.anyMetaActive && !fnActive
+
     var layer: LayerId by mutableStateOf(LayerId.LETTERS)
         private set
 
@@ -294,7 +305,11 @@ class KeyboardController(
      * check that the text still ends as they left it before they act.
      */
     fun onRestartInput(info: EditorInfo?) {
-        returnOnSpace = false
+        // A shared Compose host may report an unknown field ID for multiple editors.
+        if (info == null || info.fieldId <= 0 || info.fieldId != lastFieldId ||
+            info.packageName != fieldPackage || info.inputType != fieldInputType ||
+            !dispatcher.matchesCursor(info.initialSelStart, info.initialSelEnd)) returnOnSpace = false
+        lastFieldId = info?.fieldId
         startsAndRestarts++
         dispatcher.liftModifiers()
         dispatcher.resetCursor(info?.initialSelStart ?: -1, info?.initialSelEnd ?: -1)
@@ -524,6 +539,7 @@ class KeyboardController(
 
     /** The app of the focused field, as the last [onStartInput] reported it. */
     private var fieldPackage: String? = null
+    private var lastFieldId: Int? = null
 
     /** Counts the fields started, so a macro can wait for the next one after a Tab. */
     private val fieldStarts = MutableStateFlow(0)
@@ -619,6 +635,7 @@ class KeyboardController(
         returnOnSpace = false
         dispatcher.fieldLeft(fieldPackage)
         fieldPackage = info?.packageName
+        lastFieldId = info?.fieldId
         // A macro follows its own Tab into the next field of the same app, never into another app.
         if (macroJob != null && fieldPackage != macroPackage) stopMacro()
         fieldStarts.value++
@@ -815,8 +832,8 @@ class KeyboardController(
     private val doubleTapWindowMs: Long get() = if (doubleTapLock) Latch.DOUBLE_TAP_WINDOW_MS else 0L
 
     fun onKey(key: Key) {
-        if (key.action == KeyAction.Enter) returnOnSpace = false
-        if (key.action == KeyAction.Backspace) returnOnSpace = layer != LayerId.LETTERS
+        if (key.action == KeyAction.Enter || key.action is KeyAction.KeyCode) returnOnSpace = false
+        if (key.action == KeyAction.Backspace) returnOnSpace = canReturnOnSpace()
         if (key.action != KeyAction.SwitchLanguage) globeTapsInARow = false
         wordToAdd = null
         passwordTyped = false
@@ -870,7 +887,7 @@ class KeyboardController(
             }
             is KeyAction.Text -> {
                 val text = if (shiftActive && action.shifted != null) action.shifted else action.text
-                returnOnSpace = layer != LayerId.LETTERS && !modifiers.anyMetaActive
+                returnOnSpace = canReturnOnSpace()
                 when {
                     modifiers.anyMetaActive -> sendCombo(text, key)
                     text in SEPARATORS -> commitSeparator(text)
@@ -891,7 +908,7 @@ class KeyboardController(
                     else -> {
                         commitSeparator(" ")
                         lastSpaceAt = clock()
-                        if (returnOnSpace) layer = LayerId.LETTERS
+                        if (returnOnSpace && canReturnOnSpace()) layer = LayerId.LETTERS
                         returnOnSpace = false
                     }
                 }
@@ -937,6 +954,7 @@ class KeyboardController(
      * through the editor's own actions; everything else is a key event with meta state.
      */
     private fun sendCombo(text: String, key: Key) {
+        returnOnSpace = false
         // A letter sends the key of the slot it sits in: Ctrl+С on a Cyrillic board is Ctrl+C.
         val physical = key.slot?.let { if (shiftActive) it.uppercase() else it.toString() } ?: text
         val onlyCtrl = modifiers.active.filter { it != ModifierKey.FN } == listOf(ModifierKey.CTRL)
@@ -1088,7 +1106,7 @@ class KeyboardController(
      */
     fun onKeyRepeat(key: Key): Boolean {
         if (repeatField != startsAndRestarts) return false
-        if (key.action == KeyAction.Backspace) returnOnSpace = layer != LayerId.LETTERS
+        if (key.action == KeyAction.Backspace) returnOnSpace = canReturnOnSpace()
         // As a tap does: Ctrl+Backspace held deletes a word per tick. Fn is the forward delete below.
         if (key.action == KeyAction.Backspace && modifiers.anyMetaActive && !fnActive) {
             dispatcher.sendKey(KeyEvent.KEYCODE_DEL, modifiers.metaState())
@@ -1104,6 +1122,7 @@ class KeyboardController(
         if (action is KeyAction.KeyCode) {
             val code = if (fnActive && action.fnKeyCode != null) action.fnKeyCode else action.keyCode
             if (code.isDpadArrow()) {
+                returnOnSpace = false
                 dispatcher.sendKey(code, modifiers.metaState())
                 candidates = null
                 noteRepeat(key)
@@ -1344,6 +1363,7 @@ class KeyboardController(
      */
     fun onSelectionChanged(oldStart: Int = -1, oldEnd: Int = -1, newStart: Int = -1, newEnd: Int = -1) {
         if (dispatcher.cursorUpdate(oldStart, oldEnd, newStart, newEnd)) {
+            returnOnSpace = false
             phantomEnd = null
             lastGlideWord = null
             lastGlideCommit = null
@@ -1474,7 +1494,7 @@ class KeyboardController(
 
     /** A chosen accent goes in like a letter: it consumes a one-shot shift. */
     fun commitAccent(text: String) {
-        returnOnSpace = layer != LayerId.LETTERS
+        returnOnSpace = canReturnOnSpace()
         lastSpaceAt = null
         dispatcher.commitText(text)
         lastAutocorrect = null
@@ -1488,6 +1508,7 @@ class KeyboardController(
      * By word is Ctrl and an arrow, which is how Android's own text fields move by word.
      */
     fun moveCursor(steps: Int, byWord: Boolean) {
+        if (steps != 0) returnOnSpace = false
         if (byWord) {
             val key = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
             repeat(kotlin.math.abs(steps)) { dispatcher.sendKey(key, KeyEvent.META_CTRL_ON) }
@@ -1507,7 +1528,7 @@ class KeyboardController(
     /** More horizontal travel while space is held. */
     fun trackpadMove(dxPx: Float) {
         val steps = trackpadGesture?.move(dxPx) ?: return
-        if (steps != 0) dispatcher.moveCursor(steps)
+        if (steps != 0) moveCursor(steps, byWord = false)
     }
 
     fun endTrackpad() {

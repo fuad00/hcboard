@@ -118,6 +118,61 @@ class KeyboardSmokeTest {
     }
 
     @Test
+    fun symbolSpaceRolloverKeepsTheSecondKeyUntilRelease() {
+        val ins = InstrumentationRegistry.getInstrumentation()
+        val controller = KeyboardService.instance!!.controller
+        val previous = controller.returnToLetters
+        fun clickKey(name: String) {
+            val point = keyCentre(name)
+            device.click(point.x, point.y)
+            device.waitForIdle()
+        }
+        try {
+            ins.runOnMainSync { controller.returnToLetters = true }
+            var expected = ""
+            for ((spaceFirst, cancel) in listOf(true to false, false to false, true to true)) {
+                clickKey("Symbols")
+                clickKey("5")
+                val points = listOf(spaceCentre(), keyCentre("6"))
+                val down = SystemClock.uptimeMillis()
+                fun send(action: Int, vararg ids: Int) {
+                    val props = Array(ids.size) { i ->
+                        MotionEvent.PointerProperties().apply { id = ids[i]; toolType = MotionEvent.TOOL_TYPE_FINGER }
+                    }
+                    val coords = Array(ids.size) { i ->
+                        val point = points[ids[i]]
+                        MotionEvent.PointerCoords().apply {
+                            x = point.x.toFloat()
+                            y = point.y.toFloat()
+                            pressure = 1f
+                            size = 1f
+                        }
+                    }
+                    val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, ids.size,
+                        props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+                    try {
+                        assertTrue(ins.uiAutomation.injectInputEvent(event, true))
+                    } finally {
+                        event.recycle()
+                    }
+                }
+                val second = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
+                send(MotionEvent.ACTION_DOWN, 0)
+                send(MotionEvent.ACTION_POINTER_DOWN or second, 0, 1)
+                send(MotionEvent.ACTION_POINTER_UP or (if (spaceFirst) 0 else second), 0, 1)
+                // Allow the Space tap to recompose the rows while a finger is still down.
+                SystemClock.sleep(100)
+                send(if (cancel) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, if (spaceFirst) 1 else 0)
+                expected += if (cancel) "5 " else "5 6"
+                assertTrue("Expected '$expected', got '${fieldText()}'", waitUntil(2000) { fieldText() == expected })
+                assertNotNull(waitForImeNode("a", ignoreCase = true))
+            }
+        } finally {
+            ins.runOnMainSync { controller.returnToLetters = previous }
+        }
+    }
+
+    @Test
     fun typesHello() {
         assertEquals(ime, device.executeShellCommand("settings get secure default_input_method").trim())
 

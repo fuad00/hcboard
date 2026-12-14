@@ -68,6 +68,7 @@ data class Settings(
     val autoCapitalize: Boolean = true,
     /** A quick second Space after a word types ". ", as on the iPhone. */
     val doubleSpacePeriod: Boolean = true,
+    val returnToLetters: Boolean = false,
     val glide: Boolean = true,
     val glideTrail: Boolean = true,
     /** Tags of the enabled languages; never empty. */
@@ -203,6 +204,7 @@ class Prefs(private val context: Context) {
             autoCorrect = p[AUTO_CORRECT] ?: true,
             autoCapitalize = p[AUTO_CAPITALIZE] ?: true,
             doubleSpacePeriod = p[DOUBLE_SPACE_PERIOD] ?: true,
+            returnToLetters = p[RETURN_TO_LETTERS] ?: false,
             glide = p[GLIDE] ?: true,
             glideTrail = p[GLIDE_TRAIL] ?: true,
             enabledLanguages = p[ENABLED_LANGUAGES]?.takeIf { it.isNotEmpty() } ?: defaultEnabledLanguages(),
@@ -238,6 +240,7 @@ class Prefs(private val context: Context) {
     suspend fun setAutoCorrect(value: Boolean) = context.dataStore.edit { it[AUTO_CORRECT] = value }
     suspend fun setAutoCapitalize(value: Boolean) = context.dataStore.edit { it[AUTO_CAPITALIZE] = value }
     suspend fun setDoubleSpacePeriod(value: Boolean) = context.dataStore.edit { it[DOUBLE_SPACE_PERIOD] = value }
+    suspend fun setReturnToLetters(value: Boolean) = context.dataStore.edit { it[RETURN_TO_LETTERS] = value }
     suspend fun setGlide(value: Boolean) = context.dataStore.edit { it[GLIDE] = value }
     suspend fun setGlideTrail(value: Boolean) = context.dataStore.edit { it[GLIDE_TRAIL] = value }
     /** Makes [tag] the current language; the one it replaces becomes the previous one, for the globe to go back to. */
@@ -280,6 +283,7 @@ class Prefs(private val context: Context) {
             p[AUTO_CORRECT] = s.autoCorrect
             p[AUTO_CAPITALIZE] = s.autoCapitalize
             p[DOUBLE_SPACE_PERIOD] = s.doubleSpacePeriod
+            p[RETURN_TO_LETTERS] = s.returnToLetters
             p[GLIDE] = s.glide
             p[GLIDE_TRAIL] = s.glideTrail
             p[ENABLED_LANGUAGES] = s.enabledLanguages
@@ -348,6 +352,7 @@ class Prefs(private val context: Context) {
         val AUTO_CORRECT = booleanPreferencesKey("auto_correct")
         val AUTO_CAPITALIZE = booleanPreferencesKey("auto_capitalize")
         val DOUBLE_SPACE_PERIOD = booleanPreferencesKey("double_space_period")
+        val RETURN_TO_LETTERS = booleanPreferencesKey("return_to_letters")
         val GLIDE = booleanPreferencesKey("glide")
         val GLIDE_TRAIL = booleanPreferencesKey("glide_trail")
         val ENABLED_LANGUAGES = stringSetPreferencesKey("enabled_languages")

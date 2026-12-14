@@ -275,6 +275,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
                 controller.autoCorrect = settings.autoCorrect
                 controller.autoCapitalize = settings.autoCapitalize
                 controller.doubleSpacePeriod = settings.doubleSpacePeriod
+                controller.returnToLetters = settings.returnToLetters
                 autoBottomPadding = settings.bottomPaddingAuto
                 manualBottomPaddingDp = settings.bottomPaddingDp
                 controller.enabledLanguages = settings.enabledLanguages

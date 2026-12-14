@@ -86,6 +86,9 @@ class InputDispatcher(private val port: EditorPort) {
     /** The field's selection when it starts, from `EditorInfo.initialSelStart/End` (-1 when unknown). */
     fun resetCursor(start: Int, end: Int) = cursor.reset(start, end)
 
+    internal fun matchesCursor(start: Int, end: Int): Boolean =
+        start >= 0 && start == end && cursor.start == start && cursor.end == end
+
     /**
      * The app reports the cursor moved from [oldStart]..[oldEnd] to [newStart]..[newEnd]; true when
      * that was the user, false when it answers one of our own edits, even late (see [ExpectedCursor]).
