@@ -276,7 +276,8 @@ private fun LayerGrid(
                 }
             }
         }
-        val layer = layout.layers[controller.layer] ?: layout.layers.values.first()
+        val visibleLayer = callbacks.heldSymbols ?: controller.layer
+        val layer = layout.layers[visibleLayer] ?: layout.layers.values.first()
         // The screen's size, not the window's: the keyboard's window is only as tall as the
         // keyboard, so sizing the keys from it would size them from themselves.
         val configuration = LocalConfiguration.current
@@ -312,7 +313,7 @@ private fun LayerGrid(
         // The detector is always attached and asks this at each touch: swapping the modifier in
         // and out would cancel the gestures under it, which is how a trackpad started by a long
         // press on Space (glide off while it runs) used to cancel itself.
-        val glide = rememberUpdatedState(feel.glide && controller.layer == LayerId.LETTERS && controller.glideAvailable)
+        val glide = rememberUpdatedState(feel.glide && visibleLayer == LayerId.LETTERS && controller.glideAvailable)
         val unitWidthPx = with(density) { unitWidth.toPx() }
         // A screen reader takes the finger, so what a long press offers goes on the key instead.
         val exploring = rememberTouchExploration()
@@ -413,7 +414,19 @@ private class KeyScreenCallbacks(
     private val feel: KeyboardFeel,
     private val trackpadStepPx: Float,
 ) : KeyCallbacks {
-    private val taps = TapOrder(controller::onKey)
+    // Keep the original row composed until a second thumb already on it lifts.
+    // The space itself commits immediately. TapOrder still owns cancellation.
+    var heldSymbols by mutableStateOf<LayerId?>(null)
+        private set
+    private val taps = TapOrder(::dispatchTap)
+
+    private fun dispatchTap(key: Key) {
+        val before = controller.layer
+        controller.onKey(key)
+        if (key.action == KeyAction.Space && before != LayerId.LETTERS &&
+            controller.layer == LayerId.LETTERS && taps.hasPending) heldSymbols = before
+    }
+
     private var lastX = 0f
 
     /** Whether the 60% board is showing: only there is a key's shifted symbol printed on it. */
@@ -421,6 +434,7 @@ private class KeyScreenCallbacks(
 
     override fun onPressStart(key: Key, bounds: Rect) {
         taps.down(key)
+        if (!taps.hasPending) heldSymbols = null
         if (key.action is KeyAction.Modifier) controller.onModifierPressStart(key)
         if (controller.repeats(key)) controller.onRepeatPressStart()
         if (feel.previews && !controller.passwordField && key.showsPreview() && !controller.repeats(key)) {
@@ -433,6 +447,7 @@ private class KeyScreenCallbacks(
         controller.onRepeatPressEnd(key)
         popups.preview = null
         taps.end(key, tap)
+        if (!taps.hasPending) heldSymbols = null
     }
 
     override fun onTap(key: Key) = controller.onKey(key)

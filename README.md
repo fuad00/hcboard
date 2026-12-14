@@ -62,6 +62,9 @@ from the password manager you already use, and the keyboard never shows or keeps
   long press on г), the bottom row is ?123, the globe, comma, space, period and return, and
   the symbol pages are the iPhone's 123 and #+=. Two quick spaces after a word type a full stop
   and a space; e-mail and web address fields have `@` or `/` where the comma is.
+- **Return to letters on space** in Settings → Feel is off by default. After typing or deleting on
+  a symbol page, Space inserts a space and returns to the current alphabet. Space alone leaves
+  a fresh page open. Terminals, numbers, phone numbers and date/time fields keep the page open.
 - **Glide typing** across the letters of every language, each with its own bundled word list.
 - **Word suggestions** while you type: the word as typed, its correction and completions, in the
   toolbar behind a chevron. Space applies the highlighted correction and one backspace takes it
