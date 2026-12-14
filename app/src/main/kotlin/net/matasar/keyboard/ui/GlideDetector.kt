@@ -53,9 +53,13 @@ fun Modifier.glideDetector(
 
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
+            // Two thumbs typing overlap. Never steal their taps for a new swipe, or
+            // start one from the final movement reported only on finger-up.
+            if (!gliding && event.changes.size > 1) return@awaitEachGesture
             val change = event.changes.firstOrNull { it.id == down.id } ?: continue
             // Nothing runs before this detector on the Initial pass, so a change that arrives
             // already consumed is a cancellation: the pointer went to the system.
+            if (!gliding && !change.pressed) return@awaitEachGesture
             if (change.isConsumed) {
                 if (gliding) listener.onGlideCancel()
                 return@awaitEachGesture

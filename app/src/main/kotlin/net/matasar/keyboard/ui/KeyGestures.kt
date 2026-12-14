@@ -16,8 +16,7 @@ enum class LongPressResult { STEER, HANDLED, NONE }
 /** What a key reports about a finger on it. Positions are local to the key. */
 interface KeyGestureListener {
     fun onPressStart()
-    fun onPressEnd()
-    fun onTap()
+    fun onPressEnd(tap: Boolean = false)
     fun onLongPress(): LongPressResult
     fun onLongPressMove(position: Offset)
     fun onLongPressRelease(position: Offset)
@@ -40,7 +39,7 @@ interface KeyGestureListener {
 fun Modifier.keyGestures(key: Any, longPressMs: Long, listener: KeyGestureListener, movedCancelsLongPress: Boolean = false): Modifier =
     pointerInput(key, listener, movedCancelsLongPress) {
         awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             if (down.isConsumed) return@awaitEachGesture
             down.consume()
             listener.onPressStart()
@@ -53,7 +52,7 @@ fun Modifier.keyGestures(key: Any, longPressMs: Long, listener: KeyGestureListen
                 var setOff = false
                 val setOffPx = size.width * GlideGesture.MOVED_FRACTION
                 // Pointer timestamps are on the uptime clock; compare against the same clock.
-                val deadline = down.uptimeMillis + longPressMs
+                var deadline = down.uptimeMillis + longPressMs
                 while (!up && !longPressed) {
                     val remaining = deadline - SystemClock.uptimeMillis()
                     val event = if (setOff) {
@@ -64,6 +63,20 @@ fun Modifier.keyGestures(key: Any, longPressMs: Long, listener: KeyGestureListen
                     if (event == null) {
                         longPressed = true
                     } else {
+                        // A second thumb can land on this same letter before the first
+                        // lifts. Finish the first tap and follow the new pointer independently.
+                        val next = if (movedCancelsLongPress && event.changes.size > 1)
+                            event.changes.firstOrNull { !it.previousPressed && it.pressed && !it.isConsumed }
+                        else null
+                        if (next != null) {
+                            listener.onPressEnd(tap = true)
+                            down = next
+                            next.consume()
+                            listener.onPressStart()
+                            deadline = next.uptimeMillis + longPressMs
+                            setOff = false
+                            continue
+                        }
                         val change = event.changes.firstOrNull { it.id == down.id } ?: continue
                         if (change.isConsumed) {
                             // The glide detector took this finger: no tap, just release the key.
@@ -79,8 +92,7 @@ fun Modifier.keyGestures(key: Any, longPressMs: Long, listener: KeyGestureListen
 
                 if (up) {
                     ended = true
-                    listener.onPressEnd()
-                    listener.onTap()
+                    listener.onPressEnd(tap = true)
                     return@awaitEachGesture
                 }
 
@@ -106,13 +118,8 @@ fun Modifier.keyGestures(key: Any, longPressMs: Long, listener: KeyGestureListen
                     if (steering) listener.onLongPressMove(last)
                 }
                 ended = true
-                listener.onPressEnd()
-                when (result) {
-                    LongPressResult.STEER -> listener.onLongPressRelease(last)
-                    // A plain key held for a while still types on release, like Gboard.
-                    LongPressResult.NONE -> listener.onTap()
-                    LongPressResult.HANDLED -> Unit
-                }
+                listener.onPressEnd(tap = result == LongPressResult.NONE)
+                if (steering) listener.onLongPressRelease(last)
             } finally {
                 // The gesture was cancelled with no event to say so: the key's handler restarted
                 // under the finger (another key took its place in the rows) or the key left the

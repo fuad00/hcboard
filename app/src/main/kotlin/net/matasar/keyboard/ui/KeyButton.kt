@@ -67,7 +67,7 @@ data class KeyVisual(val background: Color, val foreground: Color, val ring: Col
 /** What the screen wants to know about a key's gestures. Positions are in root coordinates. */
 interface KeyCallbacks {
     fun onPressStart(key: Key, bounds: Rect)
-    fun onPressEnd(key: Key)
+    fun onPressEnd(key: Key, tap: Boolean)
     fun onTap(key: Key)
     fun onLongPress(key: Key, bounds: Rect): LongPressResult
     fun onLongPressMove(key: Key, rootPosition: Offset)
@@ -117,6 +117,8 @@ fun KeyButton(
     globeTarget: String? = null,
     /** What a screen reader can do with the key besides typing it (see keyActions); usually none. */
     customActions: List<CustomAccessibilityAction> = emptyList(),
+    horizontalInset: Dp = 0.dp,
+    verticalInset: Dp = 0.dp,
 ) {
     val colors = LocalKeyboardColors.current
     val view = LocalView.current
@@ -165,16 +167,12 @@ fun KeyButton(
                 }
             }
 
-            override fun onPressEnd() {
+            override fun onPressEnd(tap: Boolean) {
                 pressed = false
                 repeatJob?.cancel()
                 repeatJob = null
-                currentCallbacks.onPressEnd(pressedKey ?: currentKey)
+                currentCallbacks.onPressEnd(pressedKey ?: currentKey, tap && !repeated)
                 pressedKey = null
-            }
-
-            override fun onTap() {
-                if (!repeated) currentCallbacks.onTap(currentKey)
             }
 
             override fun onLongPress(): LongPressResult {
@@ -204,7 +202,7 @@ fun KeyButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
+            .height(height + verticalInset * 2)
             .clearAndSetSemantics {
                 contentDescription = description
                 if (stateDescription != null) this.stateDescription = stateDescription
@@ -213,6 +211,9 @@ fun KeyButton(
                 if (customActions.isNotEmpty()) this.customActions = customActions
             }
             .onGloballyPositioned { bounds = it.boundsInRoot(); onBounds?.invoke(key, bounds) }
+            // The touch rectangle includes the visible gutter and never shrinks or rounds.
+            .keyGestures(key.id, longPressMs, listener, movedCancelsLongPress = key.action is KeyAction.Letter)
+            .padding(horizontal = horizontalInset, vertical = verticalInset)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .shadow(
                 elevation = if (!pressed) 1.dp else 0.dp,
@@ -223,8 +224,7 @@ fun KeyButton(
             )
             .clip(shape)
             .background(if (pressed) colors.pressedKey else visual.background)
-            .then(if (visual.ring != null) Modifier.border(2.dp, visual.ring, shape) else Modifier)
-            .keyGestures(key.id, longPressMs, listener, movedCancelsLongPress = key.action is KeyAction.Letter),
+            .then(if (visual.ring != null) Modifier.border(2.dp, visual.ring, shape) else Modifier),
     ) {
         if (!showLabel) return@Box
         // Every key centers its main glyph in the key, so all letters in a row share the exact

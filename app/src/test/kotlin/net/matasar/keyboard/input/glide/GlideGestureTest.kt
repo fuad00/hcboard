@@ -4,6 +4,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class GlideGestureTest {
+    @Test fun shortTapDriftingOneKeyDoesNotStartSwipe() {
+        val g = gesture()
+        assertEquals(GlideGesture.State.PENDING, g.add(140f, 100f, 1040, 'j'))
+        assertEquals(GlideGesture.State.GLIDING, g.add(168f, 100f, 1060, 'k'))
+    }
 
     private fun gesture() = GlideGesture(startKey = 'h', keyWidthPx = 40f, longPressMs = 400, downTimeMs = 1000, startX = 100f, startY = 100f)
 
