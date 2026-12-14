@@ -26,15 +26,12 @@ class KeyRowTest {
             val layer = Languages.english.lettersLayer(withGlobe)
             val shiftRow = rightEdges(layer.rows[2], layer.units)
             val bottom = rightEdges(layer.rows[3], layer.units)
-            // Shift, then z x c v b n m, then backspace: ?123 ends with Shift and return with backspace.
+            // Shift, then z x c v b n m, then backspace: 123 ends with Shift and return with backspace.
             assertEquals(shiftRow.first(), bottom.first(), 0.01f, "globe=$withGlobe")
             assertEquals(shiftRow.last(), bottom.last(), 0.01f, "globe=$withGlobe")
-            // The period ends with m; with the globe, the globe ends with z and the comma with x.
+            // Space ends with m, emoji with z.
             assertEquals(shiftRow[7], bottom[bottom.size - 2], 0.01f, "globe=$withGlobe")
-            if (withGlobe) {
-                assertEquals(shiftRow[1], bottom[1], 0.01f)
-                assertEquals(shiftRow[2], bottom[2], 0.01f)
-            }
+            assertEquals(shiftRow[1], bottom[1], 0.01f)
         }
     }
 

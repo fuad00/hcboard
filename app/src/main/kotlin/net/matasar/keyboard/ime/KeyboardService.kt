@@ -568,7 +568,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
         return if (id != 0) resources.getDimensionPixelSize(id) else 0
     }
 
-    /** `adb shell dumpsys activity service net.matasar.keyboard/.ime.KeyboardService`: the build, the field, the insets and the window's last moves. */
+    /** `adb shell dumpsys activity service net.matasar.keyboard.fold/net.matasar.keyboard.ime.KeyboardService`: the build, the field, the insets and the window's last moves. */
     override fun dump(fd: FileDescriptor, fout: PrintWriter, args: Array<String>) {
         super.dump(fd, fout, args)
         fout.println(KeyboardDiagnostics.report())

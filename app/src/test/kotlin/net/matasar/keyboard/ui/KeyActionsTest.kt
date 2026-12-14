@@ -57,9 +57,7 @@ class KeyActionsTest {
 
     @Test
     fun `the globe offers the language picker, and only when there is one`() {
-        val globe = phoneLayout(Languages.english, withGlobe = true).layers.values
-            .flatMap { layer -> layer.rows.flatMap { it.keys } }
-            .first { it.action == KeyAction.SwitchLanguage }
+        val globe = net.matasar.keyboard.layout.languageKey
         assertEquals(listOf(KeyAccessibilityAction.ChooseLanguage), actions(globe, withGlobe = true))
         assertEquals(emptyList(), actions(globe, withGlobe = false))
     }

@@ -44,6 +44,7 @@ internal fun spokenKey(
     globeTarget: String? = null,
 ): Spoken {
     when (val action = key.action) {
+        KeyAction.Emoji -> return Spoken.Named(R.string.a11y_emoji)
         KeyAction.Space -> return Spoken.Named(R.string.a11y_key_space)
         KeyAction.Enter -> return Spoken.Named(enterName(editorAction))
         KeyAction.Shift -> return Spoken.Named(R.string.a11y_key_shift)

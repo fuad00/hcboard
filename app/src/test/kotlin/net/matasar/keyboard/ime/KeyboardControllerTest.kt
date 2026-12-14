@@ -35,6 +35,17 @@ class KeyboardControllerTest {
     private val globeKey = Key("globe", KeyAction.SwitchLanguage)
 
     @Test
+    fun `emoji selection commits a single string and the panel closes on hide`() {
+        controller.onKey(LettersLayer.rows.last().keys[1])
+        assertTrue(controller.emojiOpen)
+        val emoji = "👨‍👩‍👧"
+        controller.onKey(Key(emoji, KeyAction.Text(emoji)))
+        assertEquals(listOf(emoji), port.committed)
+        controller.onKeyboardHidden()
+        assertFalse(controller.emojiOpen)
+    }
+
+    @Test
     fun `letters follow shift and one-shot shift releases after a letter`() {
         controller.onKey(q)
         controller.onKey(shiftKey)
@@ -248,14 +259,14 @@ class KeyboardControllerTest {
     }
 
     @Test
-    fun `the globe follows its setting to the right of the period, and back`() {
+    fun `moving the globe leaves the bottom keys in place`() {
         controller.enabledLanguages = setOf(Languages.english.tag, Languages.ukrainian.tag)
         fun bottom() = controller.phoneLayout.layer(LayerId.LETTERS).rows.last().keys.map { it.label }
-        assertEquals(listOf("?123", "globe", ",", "English", ".", "enter"), bottom())
+        assertEquals(listOf("123", "emoji", "English", "enter"), bottom())
         controller.globeSide = GlobeSide.RIGHT
-        assertEquals(listOf("?123", ",", "English", ".", "globe", "enter"), bottom())
+        assertEquals(listOf("123", "emoji", "English", "enter"), bottom())
         controller.globeSide = GlobeSide.LEFT
-        assertEquals(listOf("?123", "globe", ",", "English", ".", "enter"), bottom())
+        assertEquals(listOf("123", "emoji", "English", "enter"), bottom())
     }
 }
 
@@ -339,12 +350,12 @@ class WideBoardControllerTest {
     fun `an e-mail field swaps the comma for @, a web address for a slash, and the next field gets it back`() {
         controller.onStartInput(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS })
         fun bottom() = controller.phoneLayout.layer(LayerId.LETTERS).rows.last().keys.map { it.label }
-        assertEquals(listOf("?123", "@", "English", ".", "enter"), bottom())
+        assertEquals(listOf("123", "emoji", "@", "English", "enter"), bottom())
         // A restart moves between fields of one screen, and the marks follow it.
         controller.onRestartInput(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI })
-        assertEquals(listOf("?123", "/", "English", ".", "enter"), bottom())
+        assertEquals(listOf("123", "emoji", "/", "English", "enter"), bottom())
         controller.onStartInput(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT })
-        assertEquals(listOf("?123", ",", "English", ".", "enter"), bottom())
+        assertEquals(listOf("123", "emoji", "English", "enter"), bottom())
     }
 
     @Test

@@ -3,7 +3,7 @@
 set -e
 ADB="${ADB:-adb}"
 APK="${1:-app/build/outputs/apk/debug/app-debug.apk}"
-IME="net.matasar.keyboard/.ime.KeyboardService"
+IME="net.matasar.keyboard.fold/net.matasar.keyboard.ime.KeyboardService"
 "$ADB" install -r "$APK"
 "$ADB" shell ime enable "$IME"
 "$ADB" shell ime set "$IME"

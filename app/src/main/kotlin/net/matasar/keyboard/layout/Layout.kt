@@ -19,7 +19,7 @@ enum class KeyStyle { LETTER, FUNCTION, ACTION, MODIFIER, SPACE }
 /** Vector icons a key can show instead of a text label. */
 enum class KeyIcon {
     SHIFT, SHIFT_FILLED, BACKSPACE, ENTER, ARROW_LEFT, ARROW_RIGHT, ARROW_UP, ARROW_DOWN, UNDO, REDO,
-    KEYBOARD_HIDE, GLOBE, SEARCH, SEND, CHECK,
+    KEYBOARD_HIDE, EMOJI, GLOBE, SEARCH, SEND, CHECK,
 }
 
 /** What a key does when tapped. */
@@ -44,6 +44,7 @@ sealed interface KeyAction {
     data class KeyCode(val keyCode: Int, val fnKeyCode: Int? = null) : KeyAction
 
     data object HideKeyboard : KeyAction
+    data object Emoji : KeyAction
     data object SwitchLanguage : KeyAction
 }
 
@@ -139,6 +140,9 @@ internal val SymbolAlternates: Map<Char, List<String>> = mapOf(
     '\'' to listOf("`", "’", "‘"),
     '"' to listOf("«", "»", "„", "“", "”"),
     '-' to listOf("–", "—"),
+    '.' to listOf("…"),
+    '$' to listOf("₽", "¥", "₴", "¢"),
+    '₽' to listOf("$", "€", "£", "¥"),
     '?' to listOf("¿"),
     '!' to listOf("¡"),
 )

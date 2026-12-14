@@ -110,7 +110,7 @@ fun KeyboardScreen(
                 drawGlideTrail(popups.trail, trailColor)
             },
     ) {
-        val wide = maxWidth >= Dimens.wideBreakpoint
+        val wide = maxWidth >= Dimens.wideBreakpoint && controller.developerMode
         val room = sideRoom(maxWidth, wide, feel, sideInset)
         Column(modifier = Modifier.fillMaxWidth()) {
             Spacer(modifier = Modifier.height(PopupMetrics.overhang))
@@ -131,7 +131,7 @@ fun KeyboardScreen(
                     macroSheetOpen = controller.macroSheetOpen,
                     settingsSheetOpen = controller.settingsSheetOpen,
                     haptics = feel.haptics,
-                    voice = controller.showVoiceKey,
+                    voice = wide && controller.showVoiceKey,
                     collapsible = controller.toolbarFolds(wide),
                     expanded = controller.toolbarExpanded,
                     onExpand = controller::expandToolbar,
@@ -146,7 +146,11 @@ fun KeyboardScreen(
                     onPickCandidate = controller::pickCandidate,
                     onCollapseCandidates = controller::collapseCandidates,
                 )
-                LayerGrid(controller, feel, popups, room, hinge)
+                Box {
+                    LayerGrid(controller, feel, popups, room, hinge)
+                    if (!wide && controller.emojiOpen) EmojiPanel(controller, Modifier.matchParentSize())
+                }
+                if (!wide) PhoneControls(controller, actions, room)
             }
         }
         PopupLayer(popups)
@@ -233,8 +237,8 @@ private fun LayerGrid(
     }
     var gridOrigin by remember { mutableStateOf(Offset.Zero) }
     BoxWithConstraints(modifier = Modifier.fillMaxWidth().onGloballyPositioned { gridOrigin = it.positionInRoot() }) {
-        // 600 dp and wider (a Fold's inner display, a tablet) gets the 60% board.
-        val wide = maxWidth >= Dimens.wideBreakpoint
+        // Keep phone punctuation on the inner display unless the PC board is requested.
+        val wide = maxWidth >= Dimens.wideBreakpoint && controller.developerMode
         // Told, not passed: re-creating the callbacks would re-key every key's pointerInput and
         // drop the finger already on one.
         SideEffect { callbacks.wideBoard = wide }
@@ -284,7 +288,7 @@ private fun LayerGrid(
         val rows = layer.rows.size + (if (controller.developerMode && !wide) 1 else 0)
         @SuppressLint("ConfigurationScreenWidthHeight")
         val budget = configuration.screenHeightDp.dp * Dimens.maxHeightFraction -
-            Dimens.toolbarHeight - Dimens.topPadding - Dimens.bottomPadding - rowGap * (rows - 1)
+            Dimens.toolbarHeight - (if (wide) 0.dp else controlsHeight) - Dimens.topPadding - Dimens.bottomPadding - rowGap * (rows - 1)
         val keyHeight = minOf((if (wide) Dimens.wideKeyHeight else Dimens.keyHeight) * feel.heightScale, budget / rows)
         val unitWidth = if (split == null) {
             (maxWidth - sidePadding.left - sidePadding.right - Dimens.keyGap * (layer.units.toInt() - 1)) / layer.units

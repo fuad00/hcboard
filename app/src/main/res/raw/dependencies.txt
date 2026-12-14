@@ -1,10 +1,10 @@
 Apache License 2.0
 
-- androidx.* (Jetpack and Jetpack Compose), 102 modules
-- com.google.guava:listenablefuture
+- androidx.* (Jetpack and Jetpack Compose), 118 modules
+- com.google.*, 6 modules
 - com.squareup.okio:okio-jvm
 - com.squareup.okio:okio
-- org.jetbrains.* (Kotlin and kotlinx), 11 modules
+- org.jetbrains.* (Kotlin and kotlinx), 12 modules
 - org.jspecify:jspecify
 
 BSD 3-Clause

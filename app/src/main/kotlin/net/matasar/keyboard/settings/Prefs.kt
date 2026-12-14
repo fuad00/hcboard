@@ -320,7 +320,7 @@ class Prefs(private val context: Context) {
         // The resource configuration carries per-app languages as well as the system's; the
         // process-wide default list does not.
         val locales = context.resources.configuration.locales
-        return Languages.defaultEnabled((0 until locales.size()).map { locales.get(it) })
+        return Languages.defaultEnabled((0 until locales.size()).map { locales.get(it) }) + Languages.russian.tag
     }
 
     private companion object {
