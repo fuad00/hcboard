@@ -25,9 +25,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -53,6 +56,7 @@ interface ToolbarActions {
     fun toggleManagerSheet()
     fun toggleMacroSheet()
     fun toggleSettingsSheet()
+    fun toggleEmojiBalloon()
     fun openMacros()
     fun toggleDeveloperMode()
     fun toggleSuggestInApp()
@@ -81,6 +85,7 @@ fun Toolbar(
     sheetOpen: Boolean = false,
     macroSheetOpen: Boolean = false,
     settingsSheetOpen: Boolean = false,
+    emojiBalloonOpen: Boolean = false,
     center: (@Composable () -> Unit)? = null,
     candidates: WordCandidates? = null,
     onPickCandidate: (String) -> Unit = {},
@@ -93,6 +98,8 @@ fun Toolbar(
     /** Whether it is unfolded; an open sheet whose button sits on that side unfolds it too. */
     expanded: Boolean = true,
     onExpand: () -> Unit = {},
+    /** Reports the emoji button's root bounds so the emoji balloon anchors right below it. */
+    onEmojiAnchor: (Rect) -> Unit = {},
 ) {
     Row(
         modifier = modifier
@@ -109,16 +116,16 @@ fun Toolbar(
             val visibleRight = layout.right.filter { it != ToolbarButtonId.VOICE || voice }
             val foldingSide = if (collapsible) foldSide(visibleLeft, visibleRight) else null
             val leftFolded = foldingSide == ToolbarSide.LEFT && !expanded &&
-                !visibleLeft.hasOpenSheet(sheetOpen, macroSheetOpen, settingsSheetOpen)
+                !visibleLeft.hasOpenSheet(sheetOpen, macroSheetOpen, settingsSheetOpen, emojiBalloonOpen)
             val rightFolded = foldingSide == ToolbarSide.RIGHT && !expanded &&
-                !visibleRight.hasOpenSheet(sheetOpen, macroSheetOpen, settingsSheetOpen)
+                !visibleRight.hasOpenSheet(sheetOpen, macroSheetOpen, settingsSheetOpen, emojiBalloonOpen)
 
             if (leftFolded) {
                 ToolbarButton(R.drawable.ic_arrow_right, "Show toolbar buttons", haptics = haptics) { onExpand() }
             } else if (visibleLeft.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     visibleLeft.forEach { id ->
-                        ToolbarItem(id, actions, sheetOpen, macroSheetOpen, settingsSheetOpen, haptics)
+                        ToolbarItem(id, actions, sheetOpen, macroSheetOpen, settingsSheetOpen, emojiBalloonOpen, haptics, onEmojiAnchor)
                     }
                 }
             }
@@ -133,7 +140,7 @@ fun Toolbar(
             } else if (visibleRight.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     visibleRight.forEach { id ->
-                        ToolbarItem(id, actions, sheetOpen, macroSheetOpen, settingsSheetOpen, haptics)
+                        ToolbarItem(id, actions, sheetOpen, macroSheetOpen, settingsSheetOpen, emojiBalloonOpen, haptics, onEmojiAnchor)
                     }
                 }
             }
@@ -145,9 +152,11 @@ internal fun List<ToolbarButtonId>.hasOpenSheet(
     sheetOpen: Boolean,
     macroSheetOpen: Boolean,
     settingsSheetOpen: Boolean,
+    emojiBalloonOpen: Boolean = false,
 ): Boolean = (settingsSheetOpen && ToolbarButtonId.SETTINGS in this) ||
     (sheetOpen && ToolbarButtonId.PASSWORDS in this) ||
-    (macroSheetOpen && ToolbarButtonId.MACROS in this)
+    (macroSheetOpen && ToolbarButtonId.MACROS in this) ||
+    (emojiBalloonOpen && ToolbarButtonId.EMOJI in this)
 
 /** Drawable resource for each toolbar button, shared by the live strip and the settings screen. */
 fun toolbarButtonIcon(id: ToolbarButtonId): Int = when (id) {
@@ -157,6 +166,7 @@ fun toolbarButtonIcon(id: ToolbarButtonId): Int = when (id) {
     ToolbarButtonId.VOICE -> R.drawable.ic_mic
     ToolbarButtonId.PASTE -> R.drawable.ic_clipboard
     ToolbarButtonId.HIDE -> R.drawable.ic_keyboard_hide
+    ToolbarButtonId.EMOJI -> R.drawable.ic_emoji
 }
 
 @Composable
@@ -166,7 +176,9 @@ private fun ToolbarItem(
     sheetOpen: Boolean,
     macroSheetOpen: Boolean,
     settingsSheetOpen: Boolean,
+    emojiBalloonOpen: Boolean,
     haptics: Boolean,
+    onEmojiAnchor: (Rect) -> Unit,
 ) {
     when (id) {
         ToolbarButtonId.SETTINGS -> ToolbarButton(R.drawable.ic_settings, "Settings", active = settingsSheetOpen, haptics = haptics) {
@@ -186,6 +198,15 @@ private fun ToolbarItem(
         }
         ToolbarButtonId.HIDE -> ToolbarButton(R.drawable.ic_keyboard_hide, "Hide keyboard", haptics = haptics) {
             actions.hideKeyboard()
+        }
+        ToolbarButtonId.EMOJI -> ToolbarButton(
+            R.drawable.ic_emoji,
+            "Emoji",
+            active = emojiBalloonOpen,
+            haptics = haptics,
+            modifier = Modifier.onGloballyPositioned { onEmojiAnchor(it.boundsInRoot()) },
+        ) {
+            actions.toggleEmojiBalloon()
         }
     }
 }
@@ -253,6 +274,7 @@ fun ToolbarButton(
     description: String,
     active: Boolean = false,
     haptics: Boolean = true,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val colors = LocalKeyboardColors.current
@@ -274,7 +296,7 @@ fun ToolbarButton(
     }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .width(40.dp)
             .height(32.dp)
             .graphicsLayer {
