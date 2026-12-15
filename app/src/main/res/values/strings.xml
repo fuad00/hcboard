@@ -101,7 +101,7 @@
     <string name="settings_editing_shortcuts">Ctrl+A/C/V/X as select, copy, paste, cut in text fields</string>
     <string name="settings_double_tap_lock">Double-tap a modifier to lock it</string>
     <string name="settings_section_languages">Languages</string>
-    <string name="settings_languages_hint">English is always on. Turn on additional languages below. With more than one language on, a globe key appears: tap it to switch, hold it to pick.</string>
+    <string name="settings_languages_hint">English is always on. Turn on additional languages below. With more than one language on, a globe key appears unless hidden below: tap it to switch, hold it to pick.</string>
     <string name="settings_ru_bg_vocabulary">Bulgarian vocabulary on Russian keyboard</string>
     <string name="settings_ru_bg_vocabulary_hint">Suggestions and glide for Bulgarian words while using Russian layout</string>
     <string name="settings_bg_layout">Bulgarian layout</string>
@@ -190,6 +190,11 @@
     <string name="languages_title">Languages</string>
     <string name="languages_section_on">On</string>
     <string name="languages_section_more">More languages</string>
+    <string name="languages_globe_key">Show globe key</string>
+    <string name="languages_globe_key_both">Both</string>
+    <string name="languages_globe_key_phone_only">Phone only</string>
+    <string name="languages_globe_key_off">Off</string>
+    <string name="languages_globe_key_hint">Phone only keeps the globe on the phone board and returns the wide board\'s Meta key; Off hides it on both and relies on Android\'s own keyboard switcher (Android 14 and later). Switch a second language on to choose.</string>
     <string name="languages_globe_side">Globe position</string>
     <string name="languages_globe_side_left">Left</string>
     <string name="languages_globe_side_right">Right</string>
