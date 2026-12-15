@@ -76,4 +76,22 @@ class SettingsSanitizeTest {
         assertEquals(null, base.copy(previousLanguage = "uk").sanitized().previousLanguage)
         assertEquals(null, base.copy(previousLanguage = "klingon").sanitized().previousLanguage)
     }
+
+    @Test
+    fun `toolbar layout is sanitized on restore and old backups without it default cleanly`() {
+        val dirty = Settings(
+            toolbar = ToolbarLayout(
+                left = listOf(ToolbarButtonId.MACROS, ToolbarButtonId.MACROS),
+                right = listOf(ToolbarButtonId.MACROS, ToolbarButtonId.PASTE, ToolbarButtonId.HIDE, ToolbarButtonId.VOICE, ToolbarButtonId.PASSWORDS),
+            ),
+        ).sanitized()
+        assertEquals(listOf(ToolbarButtonId.SETTINGS, ToolbarButtonId.MACROS), dirty.toolbar.left)
+        assertEquals(listOf(ToolbarButtonId.PASTE, ToolbarButtonId.HIDE, ToolbarButtonId.VOICE, ToolbarButtonId.PASSWORDS), dirty.toolbar.right)
+        // Old backup with voiceInput=false and no toolbar omits VOICE on restore.
+        val legacyOff = json.decodeFromString(Settings.serializer(), """{"voiceInput":false}""").sanitized()
+        assertEquals(ToolbarLayout.DEFAULT.remove(ToolbarButtonId.VOICE), legacyOff.toolbar)
+        // Old backup with voiceInput=true keeps VOICE.
+        val legacyOn = json.decodeFromString(Settings.serializer(), """{"voiceInput":true}""").sanitized()
+        assertEquals(ToolbarLayout.DEFAULT, legacyOn.toolbar)
+    }
 }
