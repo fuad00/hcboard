@@ -27,6 +27,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import net.matasar.keyboard.input.keyStrokeFor
 import net.matasar.keyboard.layout.BulgarianLayout
+import net.matasar.keyboard.layout.Emoticons
 import net.matasar.keyboard.layout.FieldMarks
 import net.matasar.keyboard.layout.GlobeSide
 import net.matasar.keyboard.layout.Key
@@ -490,6 +491,7 @@ class KeyboardController(
     fun onKeyboardHidden() {
         toolbarExpanded = false
         emojiBalloonOpen = false
+        emoticonBalloonOpen = false
         returnOnSpace = false
         wordToAdd = null
         dispatcher.fieldLeft(fieldPackage)
@@ -543,6 +545,12 @@ class KeyboardController(
 
     /** Whether the emoji balloon anchored to the toolbar's emoji button is open. */
     var emojiBalloonOpen: Boolean by mutableStateOf(false)
+
+    /** Whether the plain-text smiles balloon anchored to the toolbar's text smiles button is open. */
+    var emoticonBalloonOpen: Boolean by mutableStateOf(false)
+
+    /** Last selected category in the plain-text smiles balloon, persisted in [Prefs]. */
+    var emoticonCategory: String by mutableStateOf(Emoticons.DEFAULT_CATEGORY)
 
     /** The id of the macro playing now, for the sheet's Stop; null when none is. */
     var runningMacro: String? by mutableStateOf(null)
@@ -678,10 +686,7 @@ class KeyboardController(
         capsModes = info?.let { capsModesOf(it.inputType) } ?: 0
         autoCancelledAtMs = null
         suggestions = emptyList()
-        managerSheetOpen = false
-        macroSheetOpen = false
-        settingsSheetOpen = false
-        emojiBalloonOpen = false
+        closeToolbarSheets()
         languageSheetOpen = false
         clearCandidates()
         declined.clear()
@@ -706,10 +711,7 @@ class KeyboardController(
         pressedAs.clear()
         endTrackpad()
         suggestions = emptyList()
-        managerSheetOpen = false
-        macroSheetOpen = false
-        settingsSheetOpen = false
-        emojiBalloonOpen = false
+        closeToolbarSheets()
         // No field at all: TYPE_NULL, which no override reaches, so a stored answer landing late
         // cannot turn the strip back on after the field has gone.
         fieldInputType = InputType.TYPE_NULL
@@ -746,11 +748,18 @@ class KeyboardController(
         emojiBalloonOpen = open
     }
 
+    fun toggleEmoticonBalloon() {
+        val open = !emoticonBalloonOpen
+        closeToolbarSheets()
+        emoticonBalloonOpen = open
+    }
+
     private fun closeToolbarSheets() {
         managerSheetOpen = false
         macroSheetOpen = false
         settingsSheetOpen = false
         emojiBalloonOpen = false
+        emoticonBalloonOpen = false
     }
 
     /**
@@ -1533,15 +1542,21 @@ class KeyboardController(
     }
 
     /** Inserts an emoji picked from the balloon and closes the balloon immediately. */
-    fun commitEmoji(emoji: String) {
+    fun commitEmoji(emoji: String) = commitBalloonText(emoji)
+
+    /** Inserts a plain-text smile or kaomoji picked from the balloon and closes it immediately. */
+    fun commitEmoticon(emoticon: String) = commitBalloonText(emoticon)
+
+    private fun commitBalloonText(text: String) {
         val owed = phantomEnd?.takeIf { !modifiers.anyActive && dispatcher.textEndsWith(it) }
         phantomEnd = null
         lastSpaceAt = null
         lastAutocorrect = null
         clearCandidates()
-        dispatcher.commitText(if (owed != null) " $emoji" else emoji)
+        dispatcher.commitText(if (owed != null) " $text" else text)
         afterKey()
         emojiBalloonOpen = false
+        emoticonBalloonOpen = false
     }
 
     /**
