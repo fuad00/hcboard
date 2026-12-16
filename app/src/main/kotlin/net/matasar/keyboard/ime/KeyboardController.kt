@@ -52,7 +52,9 @@ import net.matasar.keyboard.nlp.Apostrophes
 import net.matasar.keyboard.nlp.Candidates
 import net.matasar.keyboard.nlp.CustomWord
 import net.matasar.keyboard.nlp.WordCandidates
+import net.matasar.keyboard.settings.GlobeKey
 import net.matasar.keyboard.settings.GlobeTap
+import net.matasar.keyboard.settings.ToolbarLayout
 
 /** The two things a key can ask of the service rather than the editor. */
 interface SystemActions {
@@ -115,8 +117,23 @@ class KeyboardController(
     var emojiOpen by mutableStateOf(false)
     var languageSheetOpen: Boolean by mutableStateOf(false)
 
-    /** The globe key exists only when there is something to switch to. */
-    val withGlobe: Boolean get() = enabledLanguages.size > 1
+    /** Setting: which boards show the built-in globe key when two or more languages are on. */
+    var globeKey: GlobeKey by mutableStateOf(GlobeKey.BOTH)
+
+    /** Whether there is more than one language to tell apart or switch between. */
+    val hasMultipleLanguages: Boolean get() = enabledLanguages.size > 1
+
+    /** With one language the bottom globe opens the system keyboard switcher. */
+    val showPhoneGlobe: Boolean get() = !hasMultipleLanguages || globeKey.onPhone
+
+    /** Whether the phone globe switches between our own languages. */
+    val phoneWithGlobe: Boolean get() = hasMultipleLanguages && globeKey.onPhone
+
+    /** Whether the 60% board shows the built-in globe key; otherwise Meta takes its slot. */
+    val wideWithGlobe: Boolean get() = hasMultipleLanguages && globeKey.onWide
+
+    /** Whether at least one board shows the built-in globe key. */
+    val withGlobe: Boolean get() = hasMultipleLanguages && globeKey != GlobeKey.OFF
 
     /** Setting: which side of the phone's bottom row the globe sits on. */
     var globeSide: GlobeSide by mutableStateOf(GlobeSide.LEFT)
@@ -138,13 +155,13 @@ class KeyboardController(
 
     /** The phone layout for the current language, built once per language, layout, globe and its side, number row and field marks. */
     val phoneLayout: KeyboardLayout
-        get() = PhoneLayoutKey(keysLanguage, withGlobe, numberRowShown, fieldMarks, globeSide).let { key ->
+        get() = PhoneLayoutKey(keysLanguage, phoneWithGlobe, numberRowShown, fieldMarks, globeSide).let { key ->
             layoutCache.getOrPut(key) { phoneLayout(key.language, key.withGlobe, key.numberRow, key.marks, key.globeSide) }
         }
 
     /** The 60% board for the current language, built the same way. */
     val wideLayout: KeyboardLayout
-        get() = keysLanguage.let { keys -> wideLayoutCache.getOrPut(keys to withGlobe) { wideLayout(keys, withGlobe) } }
+        get() = keysLanguage.let { keys -> wideLayoutCache.getOrPut(keys to wideWithGlobe) { wideLayout(keys, wideWithGlobe) } }
 
     /** The enabled languages in cycling order. */
     val enabledLanguageList: List<Language>
@@ -291,6 +308,8 @@ class KeyboardController(
 
     /** Setting: whether to show the dictation button. */
     var voiceInputEnabled: Boolean by mutableStateOf(true)
+    /** Setting: which buttons sit on the left and right sides of the top toolbar. */
+    var toolbar: ToolbarLayout by mutableStateOf(ToolbarLayout.DEFAULT)
 
     internal var clipboardImage by mutableStateOf<ClipboardImage?>(null)
     var voiceLabel by mutableStateOf("")
@@ -481,6 +500,8 @@ class KeyboardController(
         returnOnSpace = false
         emojiOpen = false
         toolbarExpanded = false
+        emojiBalloonOpen = false
+        emoticonBalloonOpen = false
         wordToAdd = null
         dispatcher.fieldLeft(fieldPackage)
     }
@@ -530,6 +551,12 @@ class KeyboardController(
 
     /** Whether the gear's sheet (developer mode, settings) is open. */
     var settingsSheetOpen: Boolean by mutableStateOf(false)
+
+    /** Whether the emoji balloon anchored to the toolbar's emoji button is open. */
+    var emojiBalloonOpen: Boolean by mutableStateOf(false)
+
+    /** Whether the plain-text smiles balloon anchored to the toolbar's text smiles button is open. */
+    var emoticonBalloonOpen: Boolean by mutableStateOf(false)
 
     /** The id of the macro playing now, for the sheet's Stop; null when none is. */
     var runningMacro: String? by mutableStateOf(null)
@@ -616,7 +643,7 @@ class KeyboardController(
     private fun labelFor(key: Key, shift: Boolean, fn: Boolean): String {
         // With English alone there is nothing to tell apart, so space stays blank. The key keeps
         // its label, which is its id and what TalkBack reads.
-        if (key.action == KeyAction.Space && !withGlobe) return ""
+        if (key.action == KeyAction.Space && !hasMultipleLanguages) return ""
         if (modifiers.anyMetaActive && key.action is KeyAction.Letter && key.slot != null) return key.slot.uppercase()
         fnLabel(key, shift, fn)?.let { return it }
         return when (val action = key.action) {
@@ -665,10 +692,7 @@ class KeyboardController(
         capsModes = info?.let { capsModesOf(it.inputType) } ?: 0
         autoCancelledAtMs = null
         suggestions = emptyList()
-        managerSheetOpen = false
-        macroSheetOpen = false
-        settingsSheetOpen = false
-        emojiOpen = false
+        closeToolbarSheets()
         languageSheetOpen = false
         clearCandidates()
         declined.clear()
@@ -693,9 +717,7 @@ class KeyboardController(
         pressedAs.clear()
         endTrackpad()
         suggestions = emptyList()
-        managerSheetOpen = false
-        macroSheetOpen = false
-        settingsSheetOpen = false
+        closeToolbarSheets()
         // No field at all: TYPE_NULL, which no override reaches, so a stored answer landing late
         // cannot turn the strip back on after the field has gone.
         fieldInputType = InputType.TYPE_NULL
@@ -726,11 +748,25 @@ class KeyboardController(
         settingsSheetOpen = open
     }
 
+    fun toggleEmojiBalloon() {
+        val open = !emojiBalloonOpen
+        closeToolbarSheets()
+        emojiBalloonOpen = open
+    }
+
+    fun toggleEmoticonBalloon() {
+        val open = !emoticonBalloonOpen
+        closeToolbarSheets()
+        emoticonBalloonOpen = open
+    }
+
     private fun closeToolbarSheets() {
         emojiOpen = false
         managerSheetOpen = false
         macroSheetOpen = false
         settingsSheetOpen = false
+        emojiBalloonOpen = false
+        emoticonBalloonOpen = false
     }
 
     /**
@@ -909,15 +945,16 @@ class KeyboardController(
             }
             KeyAction.Space -> {
                 val previous = lastSpaceAt
+                val shouldReturn = returnOnSpace
                 lastSpaceAt = null
+                returnOnSpace = false
                 when {
                     modifiers.anyMetaActive -> sendCombo(" ", key)
                     periodShortcut(previous) -> { dispatcher.replaceWordBeforeCursor(" ", ". "); candidates = null }
                     else -> {
                         commitSeparator(" ")
                         lastSpaceAt = clock()
-                        if (returnOnSpace && canReturnOnSpace()) layer = LayerId.LETTERS
-                        returnOnSpace = false
+                        if (shouldReturn && canReturnOnSpace()) layer = LayerId.LETTERS
                     }
                 }
                 afterKey()
@@ -942,17 +979,22 @@ class KeyboardController(
                 layer = action.layer
             }
             is KeyAction.KeyCode -> {
+                returnOnSpace = false
                 val code = if (modifiers.isActive(ModifierKey.FN) && action.fnKeyCode != null) action.fnKeyCode else action.keyCode
                 dispatcher.sendKey(code, modifiers.metaState())
                 candidates = null
                 afterKey()
             }
             is KeyAction.Modifier -> onModifierTap(action.modifier)
-            KeyAction.Emoji -> emojiOpen = !emojiOpen
+            KeyAction.Emoji -> {
+                val open = !emojiOpen
+                closeToolbarSheets()
+                emojiOpen = open
+            }
             KeyAction.HideKeyboard -> systemActions?.hideKeyboard()
-            // With one language enabled the globe is absent; a switch action then goes to the system switcher.
+            // With two or more languages enabled, a switch always cycles our own languages; with one, it goes to the system switcher.
             KeyAction.SwitchLanguage -> {
-                if (withGlobe) nextLanguage() else systemActions?.switchToNextInputMethod()
+                if (hasMultipleLanguages) nextLanguage() else systemActions?.switchToNextInputMethod()
                 afterKey()
             }
         }
@@ -1161,7 +1203,7 @@ class KeyboardController(
 
     fun onKeyLongPress(key: Key) {
         when (val action = key.action) {
-            KeyAction.SwitchLanguage -> languageSheetOpen = withGlobe
+            KeyAction.SwitchLanguage -> languageSheetOpen = hasMultipleLanguages
             KeyAction.Shift -> {
                 shift = shift.longPress()
                 autoCancelledAtMs = null
@@ -1521,6 +1563,24 @@ class KeyboardController(
         lastAutocorrect = null
         refreshCandidates()
         afterKey()
+    }
+
+    /** Inserts an emoji picked from the balloon and closes the balloon immediately. */
+    fun commitEmoji(emoji: String) = commitBalloonText(emoji)
+
+    /** Inserts a plain-text smile or kaomoji picked from the balloon and closes it immediately. */
+    fun commitEmoticon(emoticon: String) = commitBalloonText(emoticon)
+
+    private fun commitBalloonText(text: String) {
+        val owed = phantomEnd?.takeIf { !modifiers.anyActive && dispatcher.textEndsWith(it) }
+        phantomEnd = null
+        lastSpaceAt = null
+        lastAutocorrect = null
+        clearCandidates()
+        dispatcher.commitText(if (owed != null) " $text" else text)
+        afterKey()
+        emojiBalloonOpen = false
+        emoticonBalloonOpen = false
     }
 
     /**

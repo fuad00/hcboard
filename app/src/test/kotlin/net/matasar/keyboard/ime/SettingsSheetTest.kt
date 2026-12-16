@@ -103,4 +103,63 @@ class SettingsSheetTest {
         controller.onStartInput(field())
         assertFalse(controller.settingsSheetOpen)
     }
+
+    @Test
+    fun `emoji balloon toggles, closes other sheets, commits text and closes on pick or hide`() {
+        val port = FakeEditorPort()
+        val c = KeyboardController(InputDispatcher(port), clock = { 1000L }).apply {
+            onStartInput(field())
+        }
+        c.toggleSettingsSheet()
+        c.toggleEmojiBalloon()
+        assertTrue(c.emojiBalloonOpen)
+        assertFalse(c.settingsSheetOpen)
+
+        // Tapping emoji button again closes it.
+        c.toggleEmojiBalloon()
+        assertFalse(c.emojiBalloonOpen)
+
+        // Picking an emoji commits it and closes the balloon immediately.
+        c.toggleEmojiBalloon()
+        c.commitEmoji("😀")
+        assertEquals("😀", port.before)
+        assertFalse(c.emojiBalloonOpen)
+
+        // Hiding keyboard or switching fields closes the balloon.
+        c.toggleEmojiBalloon()
+        c.onKeyboardHidden()
+        assertFalse(c.emojiBalloonOpen)
+
+        c.toggleEmojiBalloon()
+        c.onFinishInput()
+        assertFalse(c.emojiBalloonOpen)
+    }
+
+    @Test
+    fun `emoticon balloon toggles, closes emoji balloon, commits text and closes on pick or hide`() {
+        val port = FakeEditorPort()
+        val c = KeyboardController(InputDispatcher(port), clock = { 1000L }).apply {
+            onStartInput(field())
+        }
+        c.toggleEmojiBalloon()
+        c.toggleEmoticonBalloon()
+        assertTrue(c.emoticonBalloonOpen)
+        assertFalse(c.emojiBalloonOpen)
+
+        c.toggleEmoticonBalloon()
+        assertFalse(c.emoticonBalloonOpen)
+
+        c.toggleEmoticonBalloon()
+        c.commitEmoticon("""¯\_(ツ)_/¯""")
+        assertEquals("""¯\_(ツ)_/¯""", port.before)
+        assertFalse(c.emoticonBalloonOpen)
+
+        c.toggleEmoticonBalloon()
+        c.onKeyboardHidden()
+        assertFalse(c.emoticonBalloonOpen)
+
+        c.toggleEmoticonBalloon()
+        c.onFinishInput()
+        assertFalse(c.emoticonBalloonOpen)
+    }
 }

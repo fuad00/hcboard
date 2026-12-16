@@ -49,15 +49,17 @@ internal fun PhoneControls(controller: KeyboardController, actions: ToolbarActio
                     controller.onKey(backspaceKey())
                 }).padding(12.dp), tint = colors.onKey)
         } else {
-            val target = if (controller.withGlobe) stringResource(R.string.a11y_key_switch_to, controller.globeTarget().nativeName)
-                else stringResource(R.string.a11y_key_next_language)
-            Icon(painterResource(R.drawable.ic_globe), target,
-                Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd)
-                    .size(48.dp).combinedClickable(
-                        onClick = { controller.onKey(languageKey) },
-                        onLongClickLabel = stringResource(R.string.a11y_action_choose_language),
-                        onLongClick = { controller.onKeyLongPress(languageKey) },
-                    ).padding(11.dp), tint = colors.onKey)
+            if (controller.showPhoneGlobe) {
+                val target = if (controller.withGlobe) stringResource(R.string.a11y_key_switch_to, controller.globeTarget().nativeName)
+                    else stringResource(R.string.a11y_key_next_language)
+                Icon(painterResource(R.drawable.ic_globe), target,
+                    Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd)
+                        .size(48.dp).combinedClickable(
+                            onClick = { controller.onKey(languageKey) },
+                            onLongClickLabel = stringResource(R.string.a11y_action_choose_language),
+                            onLongClick = { controller.onKeyLongPress(languageKey) },
+                        ).padding(11.dp), tint = colors.onKey)
+            }
             if (controller.showVoiceKey) {
                 Icon(painterResource(R.drawable.ic_mic), stringResource(R.string.settings_voice_input),
                     Modifier.align(if (left) Alignment.CenterEnd else Alignment.CenterStart)

@@ -98,6 +98,8 @@ fun KeyboardScreen(
 ) {
     val colors = LocalKeyboardColors.current
     val popups = remember { PopupState() }
+    var emojiAnchor by remember { mutableStateOf<Rect?>(null) }
+    var emoticonAnchor by remember { mutableStateOf<Rect?>(null) }
     val trailColor = colors.armedRing
     BoxWithConstraints(
         modifier = Modifier
@@ -133,15 +135,20 @@ fun KeyboardScreen(
                         .absolutePadding(left = room.left, right = room.right),
                     chipText = chipText,
                     actions = actions,
+                    layout = controller.toolbar,
                     sheetOpen = controller.managerSheetOpen,
                     macroSheetOpen = controller.macroSheetOpen,
                     settingsSheetOpen = controller.settingsSheetOpen,
+                    emojiBalloonOpen = controller.emojiBalloonOpen,
+                    emoticonBalloonOpen = controller.emoticonBalloonOpen,
                     haptics = feel.haptics,
                     voice = wide && controller.showVoiceKey,
                     showSelectAll = !controller.terminalField && controller.dictationState == net.matasar.keyboard.ime.DictationState.IDLE,
                     collapsible = controller.toolbarFolds(wide),
                     expanded = controller.toolbarExpanded,
                     onExpand = controller::expandToolbar,
+                    onEmojiAnchor = { emojiAnchor = it },
+                    onEmoticonAnchor = { emoticonAnchor = it },
                     // The password manager's chips win the toolbar; word candidates take it next, and
                     // the offer to add a kept word stands in the middle once they are gone.
                     center = when {
@@ -224,6 +231,36 @@ fun KeyboardScreen(
                     onDismiss = { controller.settingsSheetOpen = false },
                     sidePadding = room,
                     wide = wide,
+                )
+            }
+        }
+        if (controller.emojiBalloonOpen) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(top = PopupMetrics.overhang + Dimens.toolbarHeight, bottom = bottomInset),
+            ) {
+                EmojiBalloon(
+                    anchorCenterX = emojiAnchor?.center?.x,
+                    haptics = feel.haptics,
+                    sidePadding = room,
+                    onPick = controller::commitEmoji,
+                    onDismiss = { controller.emojiBalloonOpen = false },
+                )
+            }
+        }
+        if (controller.emoticonBalloonOpen) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(top = PopupMetrics.overhang + Dimens.toolbarHeight, bottom = bottomInset),
+            ) {
+                EmoticonBalloon(
+                    anchorCenterX = emoticonAnchor?.center?.x,
+                    haptics = feel.haptics,
+                    sidePadding = room,
+                    onPick = controller::commitEmoticon,
+                    onDismiss = { controller.emoticonBalloonOpen = false },
                 )
             }
         }
@@ -381,7 +418,7 @@ private fun LayerGrid(
                     customActions = if (exploring) keyCustomActions(key, controller) else emptyList(),
                     obscured = obscured,
                     editorAction = controller.editorActionId,
-                    globeTarget = if (key.action == KeyAction.SwitchLanguage && controller.withGlobe) controller.globeTarget().nativeName else null,
+                    globeTarget = if (key.action == KeyAction.SwitchLanguage && controller.hasMultipleLanguages) controller.globeTarget().nativeName else null,
                 )
             }
             if (split == null) {
@@ -546,7 +583,7 @@ internal fun keyCustomActions(key: Key, controller: KeyboardController): List<Cu
     val leftWord = stringResource(R.string.a11y_action_cursor_left_word)
     val rightWord = stringResource(R.string.a11y_action_cursor_right_word)
     val language = stringResource(R.string.a11y_action_choose_language)
-    return keyActions(key, controller.accentsFor(key), controller.withGlobe).map { action ->
+    return keyActions(key, controller.accentsFor(key), controller.hasMultipleLanguages).map { action ->
         when (action) {
             is KeyAccessibilityAction.Accent ->
                 CustomAccessibilityAction(action.text) { controller.commitAccent(action.text); true }

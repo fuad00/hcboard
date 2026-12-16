@@ -48,8 +48,10 @@ data class Settings(
     /** The digits across the top of the phone letters page; password fields show them regardless. */
     val numberRow: Boolean = false,
     val previews: Boolean = true,
-    /** On a phone, the strip's settings, passwords and macros fold behind a chevron until tapped. */
+    /** On a phone, the strip's larger side folds behind a chevron until tapped. */
     val foldToolbar: Boolean = true,
+    /** Which buttons sit on the left and right sides of the top toolbar, in order. */
+    val toolbar: ToolbarLayout = ToolbarLayout.DEFAULT,
     /** Whether the keyboard shows the microphone. */
     val voiceInput: Boolean = true,
     val developerTerms: Boolean = true,
@@ -85,6 +87,8 @@ data class Settings(
     val bulgarianLayout: BulgarianLayout = BulgarianLayout.PHONETIC,
     /** Which Portuguese the word list spells: Portugal's, or Brazil's. */
     val portugueseSpelling: PortugueseSpelling = PortugueseSpelling.PORTUGAL,
+    /** Which boards show the built-in globe key when two or more languages are on. */
+    val globeKey: GlobeKey = GlobeKey.BOTH,
     /** What a globe tap does with three or more languages on. */
     val globeTap: GlobeTap = GlobeTap.LAST_USED,
     /** Which side of the phone's bottom row the globe sits on. */
@@ -124,6 +128,7 @@ fun Settings.sanitized(): Settings {
         widthScale = widthScale.coerceIn(Settings.MIN_WIDTH_SCALE, 1f),
         wideWidthScale = wideWidthScale.coerceIn(Settings.MIN_WIDTH_SCALE, 1f),
         bottomPaddingDp = bottomPaddingDp.coerceIn(0, Settings.MAX_BOTTOM_PADDING_DP),
+        toolbar = toolbar.sanitized(),
         enabledLanguages = languages,
         currentLanguage = current.takeIf { it in languages } ?: languages.first(),
         portugueseSpelling = if (legacyPortuguese) PortugueseSpelling.BRAZIL else portugueseSpelling,
@@ -149,7 +154,10 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
  * good. "key_borders" went with the Key borders switch.
  */
 internal object DropRemovedSettings : DataMigration<Preferences> {
-    private val removed = listOf(booleanPreferencesKey("key_borders"))
+    private val removed = listOf(
+        booleanPreferencesKey("key_borders"),
+        stringPreferencesKey("emoticon_category"),
+    )
 
     override suspend fun shouldMigrate(currentData: Preferences): Boolean = removed.any { it in currentData }
 
@@ -202,6 +210,14 @@ class Prefs(private val context: Context) {
             vocabularyHelp = p[VOCABULARY_HELP] ?: true,
             voiceLanguage = VoiceLanguage.entries.find { it.name == p[VOICE_LANGUAGE] } ?: VoiceLanguage.AUTOMATIC,
             liveDictation = p[LIVE_DICTATION] ?: true,
+            toolbar = if (TOOLBAR_LEFT !in p && TOOLBAR_RIGHT !in p) {
+                ToolbarLayout.DEFAULT
+            } else {
+                ToolbarLayout(
+                    left = p[TOOLBAR_LEFT]?.let(ToolbarLayout::decodeSide) ?: emptyList(),
+                    right = p[TOOLBAR_RIGHT]?.let(ToolbarLayout::decodeSide) ?: emptyList(),
+                ).sanitized()
+            },
             voiceKeyboard = p[VOICE_KEYBOARD],
             theme = p[THEME]?.let { runCatching { ThemeChoice.valueOf(it) }.getOrNull() } ?: ThemeChoice.SYSTEM,
             accent = p[ACCENT]?.let { runCatching { AccentColour.valueOf(it) }.getOrNull() } ?: AccentColour.SYSTEM,
@@ -222,6 +238,7 @@ class Prefs(private val context: Context) {
             ruBulgarianVocabulary = p[RU_BULGARIAN_VOCABULARY] ?: false,
             bulgarianLayout = p[BULGARIAN_LAYOUT]?.let { runCatching { BulgarianLayout.valueOf(it) }.getOrNull() } ?: BulgarianLayout.PHONETIC,
             portugueseSpelling = p[PORTUGUESE_SPELLING]?.let { runCatching { PortugueseSpelling.valueOf(it) }.getOrNull() } ?: PortugueseSpelling.PORTUGAL,
+            globeKey = p[GLOBE_KEY]?.let { runCatching { GlobeKey.valueOf(it) }.getOrNull() } ?: GlobeKey.BOTH,
             globeTap = p[GLOBE_TAP]?.let { runCatching { GlobeTap.valueOf(it) }.getOrNull() } ?: GlobeTap.LAST_USED,
             globeSide = p[GLOBE_SIDE]?.let { runCatching { GlobeSide.valueOf(it) }.getOrNull() } ?: GlobeSide.LEFT,
             previousLanguage = p[PREVIOUS_LANGUAGE],
@@ -244,6 +261,13 @@ class Prefs(private val context: Context) {
     suspend fun setVoiceLanguage(value: VoiceLanguage) = context.dataStore.edit { it[VOICE_LANGUAGE] = value.name }
     suspend fun setLiveDictation(value: Boolean) = context.dataStore.edit { it[LIVE_DICTATION] = value }
     suspend fun setVoiceInput(value: Boolean) = context.dataStore.edit { it[VOICE_INPUT] = value }
+    suspend fun setToolbar(value: ToolbarLayout) {
+        val clean = value.sanitized()
+        context.dataStore.edit {
+            it[TOOLBAR_LEFT] = ToolbarLayout.encodeSide(clean.left)
+            it[TOOLBAR_RIGHT] = ToolbarLayout.encodeSide(clean.right)
+        }
+    }
     suspend fun setVoiceKeyboard(imeId: String?) = context.dataStore.edit { if (imeId == null) it.remove(VOICE_KEYBOARD) else it[VOICE_KEYBOARD] = imeId }
     suspend fun setTheme(value: ThemeChoice) = context.dataStore.edit { it[THEME] = value.name }
     suspend fun setAccent(value: AccentColour) = context.dataStore.edit { it[ACCENT] = value.name }
@@ -263,6 +287,7 @@ class Prefs(private val context: Context) {
         if (was != tag) p[PREVIOUS_LANGUAGE] = was
         p[CURRENT_LANGUAGE] = tag
     }
+    suspend fun setGlobeKey(value: GlobeKey) = context.dataStore.edit { it[GLOBE_KEY] = value.name }
     suspend fun setGlobeTap(value: GlobeTap) = context.dataStore.edit { it[GLOBE_TAP] = value.name }
     suspend fun setGlobeSide(value: GlobeSide) = context.dataStore.edit { it[GLOBE_SIDE] = value.name }
     suspend fun setRuBulgarianVocabulary(value: Boolean) = context.dataStore.edit { it[RU_BULGARIAN_VOCABULARY] = value }
@@ -289,6 +314,8 @@ class Prefs(private val context: Context) {
             p[VOCABULARY_HELP] = s.vocabularyHelp
             p[VOICE_LANGUAGE] = s.voiceLanguage.name
             p[LIVE_DICTATION] = s.liveDictation
+            p[TOOLBAR_LEFT] = ToolbarLayout.encodeSide(s.toolbar.left)
+            p[TOOLBAR_RIGHT] = ToolbarLayout.encodeSide(s.toolbar.right)
             if (s.voiceKeyboard == null) p.remove(VOICE_KEYBOARD) else p[VOICE_KEYBOARD] = s.voiceKeyboard
             p[THEME] = s.theme.name
             p[ACCENT] = s.accent.name
@@ -309,6 +336,7 @@ class Prefs(private val context: Context) {
             p[RU_BULGARIAN_VOCABULARY] = s.ruBulgarianVocabulary
             p[BULGARIAN_LAYOUT] = s.bulgarianLayout.name
             p[PORTUGUESE_SPELLING] = s.portugueseSpelling.name
+            p[GLOBE_KEY] = s.globeKey.name
             p[GLOBE_TAP] = s.globeTap.name
             p[GLOBE_SIDE] = s.globeSide.name
             if (s.previousLanguage == null) p.remove(PREVIOUS_LANGUAGE) else p[PREVIOUS_LANGUAGE] = s.previousLanguage
@@ -362,6 +390,8 @@ class Prefs(private val context: Context) {
         val VOICE_LANGUAGE = stringPreferencesKey("voice_language")
         val LIVE_DICTATION = booleanPreferencesKey("live_dictation")
         val VOICE_INPUT = booleanPreferencesKey("voice_input")
+        val TOOLBAR_LEFT = stringPreferencesKey("toolbar_left")
+        val TOOLBAR_RIGHT = stringPreferencesKey("toolbar_right")
         val VOICE_KEYBOARD = stringPreferencesKey("voice_keyboard")
         val THEME = stringPreferencesKey("theme")
         val ACCENT = stringPreferencesKey("accent")
@@ -382,6 +412,7 @@ class Prefs(private val context: Context) {
         val RU_BULGARIAN_VOCABULARY = booleanPreferencesKey("ru_bulgarian_vocabulary")
         val BULGARIAN_LAYOUT = stringPreferencesKey("bulgarian_layout")
         val PORTUGUESE_SPELLING = stringPreferencesKey("portuguese_spelling")
+        val GLOBE_KEY = stringPreferencesKey("globe_key")
         val GLOBE_TAP = stringPreferencesKey("globe_tap")
         val GLOBE_SIDE = stringPreferencesKey("globe_side")
         val PREVIOUS_LANGUAGE = stringPreferencesKey("previous_language")

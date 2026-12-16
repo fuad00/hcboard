@@ -14,6 +14,9 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import kotlinx.coroutines.runBlocking
 import net.matasar.keyboard.layout.Languages
+import net.matasar.keyboard.layout.LayerId
+import net.matasar.keyboard.settings.ToolbarLayout
+import net.matasar.keyboard.settings.ToolbarButtonId
 import net.matasar.keyboard.settings.Prefs
 import net.matasar.keyboard.settings.SettingsActivity
 import net.matasar.keyboard.ui.Dimens
@@ -85,12 +88,17 @@ class KeyboardSmokeTest {
             Intent(context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         )
         // The settings screen is longer than the display; the field is at the bottom.
-        var found = device.wait(Until.hasObject(By.clazz("android.widget.EditText")), 5_000)
-        repeat(8) {
+        // A clipped field under the navigation bar is visible to UiAutomator but cannot be tapped.
+        device.waitForIdle()
+        fun ready() = device.findObject(By.clazz("android.widget.EditText"))?.visibleBounds?.let {
+            it.height() > 0 && it.centerY() in (device.displayHeight / 12)..(device.displayHeight * 9 / 10)
+        } == true
+        var found = ready()
+        repeat(12) {
             if (found) return@repeat
-            device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 4, 20)
+            device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 4, 24)
             device.waitForIdle()
-            found = device.hasObject(By.clazz("android.widget.EditText"))
+            found = ready()
         }
         assertTrue("the text field never came into view", found)
         focusFieldAndShowKeyboard()
@@ -118,6 +126,32 @@ class KeyboardSmokeTest {
     }
 
     @Test
+    fun customToolbarInsertsTextSmileAndKeepsPhoneMic() {
+        val ins = InstrumentationRegistry.getInstrumentation()
+        val controller = KeyboardService.instance!!.controller
+        val previous = controller.toolbar
+        val mic = controller.showVoiceKey
+        try {
+            ins.runOnMainSync {
+                controller.toolbar = ToolbarLayout(
+                    left = listOf(ToolbarButtonId.SETTINGS),
+                    right = listOf(ToolbarButtonId.EMOTICONS),
+                )
+            }
+            val button = keyCentre("Text smiles")
+            device.click(button.x, button.y)
+            assertTrue(waitUntil(3000) { controller.emoticonBalloonOpen })
+            assertEquals(mic, controller.showVoiceKey)
+            val smile = keyCentre(":)")
+            device.click(smile.x, smile.y)
+            assertTrue(waitUntil(2000) { fieldText() == ":)" })
+            assertTrue(!controller.emoticonBalloonOpen)
+        } finally {
+            ins.runOnMainSync { controller.toolbar = previous }
+        }
+    }
+
+    @Test
     fun symbolSpaceRolloverKeepsTheSecondKeyUntilRelease() {
         val ins = InstrumentationRegistry.getInstrumentation()
         val controller = KeyboardService.instance!!.controller
@@ -131,7 +165,13 @@ class KeyboardSmokeTest {
             ins.runOnMainSync { controller.returnToLetters = true }
             var expected = ""
             for ((spaceFirst, cancel) in listOf(true to false, false to false, true to true)) {
-                clickKey("Symbols")
+                var opened = false
+                repeat(3) {
+                    if (opened) return@repeat
+                    clickKey("Symbols")
+                    opened = waitUntil(1_500) { controller.layer == LayerId.SYMBOLS }
+                }
+                assertTrue("symbols page did not open", opened)
                 clickKey("5")
                 val points = listOf(spaceCentre(), keyCentre("6"))
                 val down = SystemClock.uptimeMillis()
@@ -160,7 +200,8 @@ class KeyboardSmokeTest {
                 send(MotionEvent.ACTION_DOWN, 0)
                 send(MotionEvent.ACTION_POINTER_DOWN or second, 0, 1)
                 send(MotionEvent.ACTION_POINTER_UP or (if (spaceFirst) 0 else second), 0, 1)
-                // Allow the Space tap to recompose the rows while a finger is still down.
+                // Allow the Space tap to recompose the rows while a finger is still down (kept well
+                // under the long-press timeout so the held Space does not enter trackpad mode).
                 SystemClock.sleep(100)
                 send(if (cancel) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, if (spaceFirst) 1 else 0)
                 expected += if (cancel) "5 " else "5 6"

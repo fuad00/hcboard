@@ -83,6 +83,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.matasar.keyboard.macro.MacroStore
 import net.matasar.keyboard.macro.MacrosActivity
+import net.matasar.keyboard.settings.GlobeKey
 import net.matasar.keyboard.settings.Prefs
 import net.matasar.keyboard.settings.Settings
 import net.matasar.keyboard.settings.SettingsActivity
@@ -372,6 +373,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
                 vocabularyHelp = settings.vocabularyHelp
                 liveDictation = settings.liveDictation
                 controller.voiceInputEnabled = settings.voiceInput
+                controller.toolbar = settings.toolbar
                 preferredVoiceKeyboard = settings.voiceKeyboard
                 controller.suggestionsEnabled = settings.suggestions
                 // Only the field report reads this copy, which is written before any field opens;
@@ -384,6 +386,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
                 autoBottomPadding = settings.bottomPaddingAuto
                 manualBottomPaddingDp = settings.bottomPaddingDp
                 controller.enabledLanguages = settings.enabledLanguages
+                controller.globeKey = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) settings.globeKey else GlobeKey.BOTH
                 controller.globeTap = settings.globeTap
                 // The persisted choice is authoritative: follow it when it changes under us, and
                 // fall back to the first enabled language when the current one was switched off.
@@ -878,6 +881,14 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
 
     override fun toggleSettingsSheet() {
         controller.toggleSettingsSheet()
+    }
+
+    override fun toggleEmojiBalloon() {
+        controller.toggleEmojiBalloon()
+    }
+
+    override fun toggleEmoticonBalloon() {
+        controller.toggleEmoticonBalloon()
     }
 
     override fun openMacros() {

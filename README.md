@@ -183,19 +183,17 @@ from the password manager you already use, and the keyboard never shows or keeps
   The highlight (Enter, a locked Shift or Ctrl, the chips) follows your phone's colours, or pick
   red, orange, yellow, green, teal, blue, indigo, purple, pink or a neutral grey from the swatches
   under the theme.
-- **A toolbar that stays out of the way:** the gear (Developer mode, the number row and Settings,
-  the same sheet on every board, with the phone-only switches dimmed on a wide one), your password
-  manager and your macros on the left; the optional microphone for local or external dictation,
-  paste and hide on the right. On a phone the left buttons fold behind a › until you tap it, and
-  fold again when the keyboard hides (turn on Always show toolbar buttons, in Settings or the
-  gear's sheet, to keep them); wide screens always show them. While you type a word, its
-  suggestions take the whole strip; the chevron closes them.
+- **Configure toolbar** in Settings → Feel lets you reorder buttons, move them between sides,
+  or add a floating emoji or text smile panel. Each side holds up to four buttons. On phones,
+  the larger visible group folds behind a chevron unless Always show toolbar buttons is on.
+  The microphone in this menu applies to the wide layout. The phone microphone stays below
+  the keys and has its own switch in Voice input.
 - **Your password manager, one tap away.** Logins it offers appear above the keys. The key button
   can also fill a login into the field in front of you, open the manager, or change which one
   Android uses.
 - **Fits your hands:** set the keyboard's height and width, a narrowed phone keyboard against
-  the left or right edge for one thumb, a width of its own for the wide keyboard, the globe beside
-  123 or beside return, the space under the keys (or let it follow the system bar), the haptic
+  the left or right edge for one thumb, a width of its own for the wide keyboard, the globe on the left or right
+  below the keys, the space under the keys (or let it follow the system bar), the haptic
   tick and the key preview in Settings, and try each change in
   the field at the bottom of the screen, or in its password field.
 
