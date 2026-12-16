@@ -6,6 +6,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SettingsSanitizeTest {
+    @Test
+    fun `new installs start at ninety percent and keep explicit heights`() {
+        assertEquals(0.9f, Settings().heightScale)
+        assertEquals(1f, Settings(heightScale = 1f).sanitized().heightScale)
+    }
+
 
     @Test
     fun `new installs leave zero space and explicit auto padding survives`() {
@@ -58,6 +64,7 @@ class SettingsSanitizeTest {
             suggestInPackages = setOf("com.google.android.youtube"),
             numberRow = true,
             phoneBoardSide = BoardSide.LEFT, wideWidthOwn = true, wideWidthScale = 0.85f, globeSide = GlobeSide.RIGHT,
+            globeKey = GlobeKey.PHONE_ONLY,
         )
         assertEquals(settings, json.decodeFromString(Settings.serializer(), json.encodeToString(Settings.serializer(), settings)))
         assertEquals(Settings(haptics = false), json.decodeFromString(Settings.serializer(), """{"haptics":false,"fromTheFuture":1}"""))
@@ -81,5 +88,32 @@ class SettingsSanitizeTest {
         assertEquals(null, base.copy(previousLanguage = "de").sanitized().previousLanguage)
         assertEquals(null, base.copy(previousLanguage = "uk").sanitized().previousLanguage)
         assertEquals(null, base.copy(previousLanguage = "klingon").sanitized().previousLanguage)
+    }
+
+    @Test
+    fun `toolbar layout is sanitized on restore and old backups without it default cleanly`() {
+        val dirty = Settings(
+            toolbar = ToolbarLayout(
+                left = listOf(ToolbarButtonId.MACROS, ToolbarButtonId.MACROS),
+                right = listOf(ToolbarButtonId.MACROS, ToolbarButtonId.PASTE, ToolbarButtonId.HIDE, ToolbarButtonId.VOICE, ToolbarButtonId.PASSWORDS),
+            ),
+        ).sanitized()
+        assertEquals(listOf(ToolbarButtonId.SETTINGS, ToolbarButtonId.MACROS), dirty.toolbar.left)
+        assertEquals(listOf(ToolbarButtonId.PASTE, ToolbarButtonId.HIDE, ToolbarButtonId.VOICE, ToolbarButtonId.PASSWORDS), dirty.toolbar.right)
+        // The independent microphone preference survives a legacy backup.
+        val legacyOff = json.decodeFromString(Settings.serializer(), """{"voiceInput":false}""").sanitized()
+        assertEquals(false, legacyOff.voiceInput)
+        assertEquals(ToolbarLayout.DEFAULT, legacyOff.toolbar)
+        // Old backup with voiceInput=true keeps VOICE.
+        val legacyOn = json.decodeFromString(Settings.serializer(), """{"voiceInput":true}""").sanitized()
+        assertEquals(ToolbarLayout.DEFAULT, legacyOn.toolbar)
+    }
+
+    @Test
+    fun `old backups containing removed emoticonCategory still decode cleanly`() {
+        assertEquals(
+            Settings(haptics = false),
+            json.decodeFromString(Settings.serializer(), """{"haptics":false,"emoticonCategory":"kaomoji"}"""),
+        )
     }
 }

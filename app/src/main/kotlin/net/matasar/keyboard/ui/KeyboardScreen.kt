@@ -52,6 +52,7 @@ import net.matasar.keyboard.layout.KeyStyle
 import net.matasar.keyboard.layout.LayerId
 import net.matasar.keyboard.macro.Macro
 import net.matasar.keyboard.settings.BoardSide
+import net.matasar.keyboard.settings.Settings
 import net.matasar.keyboard.settings.SplitMode
 import net.matasar.keyboard.ui.theme.KeyboardColors
 import net.matasar.keyboard.ui.theme.LocalKeyboardColors
@@ -61,7 +62,7 @@ import net.matasar.keyboard.ui.theme.LocalKeyboardColors
 data class KeyboardFeel(
     val haptics: Boolean = true,
     val previews: Boolean = true,
-    val heightScale: Float = 1f,
+    val heightScale: Float = Settings.DEFAULT_HEIGHT_SCALE,
     val widthScale: Float = 1f,
     /** Where the phone board sits when [widthScale] leaves room beside it. */
     val boardSide: BoardSide = BoardSide.CENTRE,
@@ -97,6 +98,8 @@ fun KeyboardScreen(
 ) {
     val colors = LocalKeyboardColors.current
     val popups = remember { PopupState() }
+    var emojiAnchor by remember { mutableStateOf<Rect?>(null) }
+    var emoticonAnchor by remember { mutableStateOf<Rect?>(null) }
     val trailColor = colors.armedRing
     BoxWithConstraints(
         modifier = Modifier
@@ -121,23 +124,35 @@ fun KeyboardScreen(
                     .padding(bottom = bottomInset),
             ) {
                 val chipText = if (controller.trackpad) "Move cursor" else controller.modifiers.chipText()
+                val image = controller.clipboardImage?.takeIf {
+                    controller.dictationState == net.matasar.keyboard.ime.DictationState.IDLE &&
+                        controller.suggestions.isEmpty() && chipText == null
+                }
                 Toolbar(
+                    imageAvailable = image != null,
                     modifier = Modifier
                         .background(colors.toolbar)
                         .absolutePadding(left = room.left, right = room.right),
                     chipText = chipText,
                     actions = actions,
+                    layout = controller.toolbar,
                     sheetOpen = controller.managerSheetOpen,
                     macroSheetOpen = controller.macroSheetOpen,
                     settingsSheetOpen = controller.settingsSheetOpen,
+                    emojiBalloonOpen = controller.emojiBalloonOpen,
+                    emoticonBalloonOpen = controller.emoticonBalloonOpen,
                     haptics = feel.haptics,
                     voice = wide && controller.showVoiceKey,
+                    showSelectAll = !controller.terminalField && controller.dictationState == net.matasar.keyboard.ime.DictationState.IDLE,
                     collapsible = controller.toolbarFolds(wide),
                     expanded = controller.toolbarExpanded,
                     onExpand = controller::expandToolbar,
+                    onEmojiAnchor = { emojiAnchor = it },
+                    onEmoticonAnchor = { emoticonAnchor = it },
                     // The password manager's chips win the toolbar; word candidates take it next, and
                     // the offer to add a kept word stands in the middle once they are gone.
                     center = when {
+                        image != null -> ({ ImageChip(image, actions::pasteImage) })
                         controller.suggestions.isNotEmpty() -> ({ SuggestionStrip(controller.suggestions) })
                         chipText == null -> controller.wordToAdd?.let { word -> { AddWordOffer(word, controller::addWord) } }
                         else -> null
@@ -219,6 +234,36 @@ fun KeyboardScreen(
                 )
             }
         }
+        if (controller.emojiBalloonOpen) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(top = PopupMetrics.overhang + Dimens.toolbarHeight, bottom = bottomInset),
+            ) {
+                EmojiBalloon(
+                    anchorCenterX = emojiAnchor?.center?.x,
+                    haptics = feel.haptics,
+                    sidePadding = room,
+                    onPick = controller::commitEmoji,
+                    onDismiss = { controller.emojiBalloonOpen = false },
+                )
+            }
+        }
+        if (controller.emoticonBalloonOpen) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(top = PopupMetrics.overhang + Dimens.toolbarHeight, bottom = bottomInset),
+            ) {
+                EmoticonBalloon(
+                    anchorCenterX = emoticonAnchor?.center?.x,
+                    haptics = feel.haptics,
+                    sidePadding = room,
+                    onPick = controller::commitEmoticon,
+                    onDismiss = { controller.emoticonBalloonOpen = false },
+                )
+            }
+        }
     }
 }
 
@@ -248,6 +293,16 @@ private fun LayerGrid(
         // the previous board's keys behind.
         val letterBounds = remember(layout) { mutableStateMapOf<Char, Rect>() }
         val longPressMs = LocalViewConfiguration.current.longPressTimeoutMillis
+        val base = if (wide) Dimens.wideSidePadding else Dimens.sidePadding
+        val insetX = if (wide) 0.dp else Dimens.keyGap / 2
+        val sidePadding = SideRoom(left = base + room.left - insetX, right = base + room.right - insetX)
+        // The gaps follow the height setting too: keys shrunk to 80% under full-size gaps read as
+        // small keys floating in space.
+        val rowGap = (if (wide) Dimens.wideRowGap else Dimens.rowGap) * feel.heightScale
+        // Short windows (a phone in landscape) get shorter keys so the whole board stays on screen.
+        val insetY = if (wide) 0.dp else rowGap / 2
+        val insetXPx = rememberUpdatedState(with(density) { insetX.toPx() })
+        val insetYPx = rememberUpdatedState(with(density) { insetY.toPx() })
         // Keyed on the bounds map too: a new layout brings a new map, and the detector must restart
         // with it rather than keep classifying against the previous alphabet.
         val glideListener = remember(controller, popups, feel, letterBounds) {
@@ -262,7 +317,7 @@ private fun LayerGrid(
 
                 override fun onGlideEnd(path: List<GlidePoint>) {
                     popups.trail = emptyList()
-                    controller.onGlideEnd(path, glideKeys(letterBounds))
+                    controller.onGlideEnd(path, glideKeys(letterBounds, insetXPx.value, insetYPx.value))
                 }
 
                 override fun onGlideCancel() {
@@ -270,7 +325,8 @@ private fun LayerGrid(
                 }
             }
         }
-        val layer = layout.layers[controller.layer] ?: layout.layers.values.first()
+        val visibleLayer = callbacks.heldSymbols ?: controller.layer
+        val layer = layout.layers[visibleLayer] ?: layout.layers.values.first()
         // The screen's size, not the window's: the keyboard's window is only as tall as the
         // keyboard, so sizing the keys from it would size them from themselves.
         val configuration = LocalConfiguration.current
@@ -279,14 +335,6 @@ private fun LayerGrid(
         val split = layout.splits[layer.id]?.takeIf {
             shouldSplit(feel.split, wide, hingeSeparating = hinge != null, phoneLandscape = isPhoneLandscape(configuration.screenWidthDp, configuration.screenHeightDp))
         }
-        val base = if (wide) Dimens.wideSidePadding else Dimens.sidePadding
-        val insetX = if (wide) 0.dp else Dimens.keyGap / 2
-        val sidePadding = SideRoom(left = base + room.left - insetX, right = base + room.right - insetX)
-        // The gaps follow the height setting too: keys shrunk to 80% under full-size gaps read as
-        // small keys floating in space.
-        val rowGap = (if (wide) Dimens.wideRowGap else Dimens.rowGap) * feel.heightScale
-        // Short windows (a phone in landscape) get shorter keys so the whole board stays on screen.
-        val insetY = if (wide) 0.dp else rowGap / 2
         val rows = layer.rows.size + (if (controller.developerMode && !wide) 1 else 0)
         @SuppressLint("ConfigurationScreenWidthHeight")
         val budget = configuration.screenHeightDp.dp * Dimens.maxHeightFraction -
@@ -314,7 +362,7 @@ private fun LayerGrid(
         // The detector is always attached and asks this at each touch: swapping the modifier in
         // and out would cancel the gestures under it, which is how a trackpad started by a long
         // press on Space (glide off while it runs) used to cancel itself.
-        val glide = rememberUpdatedState(feel.glide && controller.layer == LayerId.LETTERS && controller.glideAvailable)
+        val glide = rememberUpdatedState(feel.glide && visibleLayer == LayerId.LETTERS && controller.glideAvailable)
         val unitWidthPx = with(density) { unitWidth.toPx() }
         // A screen reader takes the finger, so what a long press offers goes on the key instead.
         val exploring = rememberTouchExploration()
@@ -370,7 +418,7 @@ private fun LayerGrid(
                     customActions = if (exploring) keyCustomActions(key, controller) else emptyList(),
                     obscured = obscured,
                     editorAction = controller.editorActionId,
-                    globeTarget = if (key.action == KeyAction.SwitchLanguage && controller.withGlobe) controller.globeTarget().nativeName else null,
+                    globeTarget = if (key.action == KeyAction.SwitchLanguage && controller.hasMultipleLanguages) controller.globeTarget().nativeName else null,
                 )
             }
             if (split == null) {
@@ -415,7 +463,19 @@ private class KeyScreenCallbacks(
     private val feel: KeyboardFeel,
     private val trackpadStepPx: Float,
 ) : KeyCallbacks {
-    private val taps = TapOrder(controller::onKey)
+    // Keep the original row composed until a second thumb already on it lifts.
+    // The space itself commits immediately. TapOrder still owns cancellation.
+    var heldSymbols by mutableStateOf<LayerId?>(null)
+        private set
+    private val taps = TapOrder(::dispatchTap)
+
+    private fun dispatchTap(key: Key) {
+        val before = controller.layer
+        controller.onKey(key)
+        if (key.action == KeyAction.Space && before != LayerId.LETTERS &&
+            controller.layer == LayerId.LETTERS && taps.hasPending) heldSymbols = before
+    }
+
     private var lastX = 0f
 
     /** Whether the 60% board is showing: only there is a key's shifted symbol printed on it. */
@@ -423,6 +483,7 @@ private class KeyScreenCallbacks(
 
     override fun onPressStart(key: Key, bounds: Rect) {
         taps.down(key)
+        if (!taps.hasPending) heldSymbols = null
         if (key.action is KeyAction.Modifier) controller.onModifierPressStart(key)
         if (controller.repeats(key)) controller.onRepeatPressStart()
         if (feel.previews && !controller.passwordField && key.showsPreview() && !controller.repeats(key)) {
@@ -435,25 +496,30 @@ private class KeyScreenCallbacks(
         controller.onRepeatPressEnd(key)
         popups.preview = null
         taps.end(key, tap)
+        if (!taps.hasPending) heldSymbols = null
     }
 
     override fun onTap(key: Key) = controller.onKey(key)
 
     override fun onLongPress(key: Key, bounds: Rect): LongPressResult {
         if (!taps.canHold(key)) return LongPressResult.HANDLED
+        taps.flushBefore(key)
         val accents = controller.accentsFor(key)
-        val result = when {
+        return when {
             accents.isNotEmpty() -> {
+                taps.beginHold(key)
                 popups.preview = null
                 popups.accents = AccentChoice(bounds, accents, selected = 0)
                 LongPressResult.STEER
             }
             key.action == KeyAction.Space -> {
+                taps.beginHold(key)
                 lastX = bounds.center.x
                 controller.startTrackpad(trackpadStepPx)
                 LongPressResult.STEER
             }
             key.action == KeyAction.Shift || key.action is KeyAction.Modifier || key.action == KeyAction.SwitchLanguage -> {
+                taps.beginHold(key)
                 controller.onKeyLongPress(key)
                 LongPressResult.HANDLED
             }
@@ -466,14 +532,13 @@ private class KeyScreenCallbacks(
                 if (shifted == null) {
                     LongPressResult.NONE
                 } else {
+                    taps.beginHold(key)
                     if (popups.preview != null) popups.preview = PressPreview(bounds, shifted)
                     controller.onKeyLongPressShift(key)
                     LongPressResult.HANDLED
                 }
             }
         }
-        if (result != LongPressResult.NONE) taps.end(key, tap = false)
-        return result
     }
 
     override fun onLongPressMove(key: Key, rootPosition: Offset) {
@@ -518,7 +583,7 @@ internal fun keyCustomActions(key: Key, controller: KeyboardController): List<Cu
     val leftWord = stringResource(R.string.a11y_action_cursor_left_word)
     val rightWord = stringResource(R.string.a11y_action_cursor_right_word)
     val language = stringResource(R.string.a11y_action_choose_language)
-    return keyActions(key, controller.accentsFor(key), controller.withGlobe).map { action ->
+    return keyActions(key, controller.accentsFor(key), controller.hasMultipleLanguages).map { action ->
         when (action) {
             is KeyAccessibilityAction.Accent ->
                 CustomAccessibilityAction(action.text) { controller.commitAccent(action.text); true }

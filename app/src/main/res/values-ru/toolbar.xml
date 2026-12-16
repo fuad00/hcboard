@@ -1,0 +1,37 @@
+<resources>
+    <string name="settings_toolbar_open">Настроить панель</string>
+    <string name="toolbar_title">Панель инструментов</string>
+    <string name="toolbar_preview_hint">До %1$d кнопок с каждой стороны. На телефоне сворачивается сторона с большим числом кнопок, если включено сворачивание.</string>
+    <string name="toolbar_side_left">Слева (%1$d/%2$d)</string>
+    <string name="toolbar_side_right">Справа (%1$d/%2$d)</string>
+    <string name="toolbar_side_empty">С этой стороны нет кнопок.</string>
+    <string name="toolbar_side_full">С этой стороны уже %1$d кнопки.</string>
+    <string name="toolbar_settings_required">Нельзя убрать</string>
+    <string name="toolbar_voice_unavailable_short">Микрофон отключён в настройках голосового ввода</string>
+    <string name="toolbar_move_left">Перенести влево</string>
+    <string name="toolbar_move_right">Перенести вправо</string>
+    <string name="toolbar_remove">Убрать</string>
+    <string name="toolbar_reset">Вернуть исходные настройки</string>
+    <string name="toolbar_button_settings">Настройки</string>
+    <string name="toolbar_button_passwords">Менеджер паролей</string>
+    <string name="toolbar_button_macros">Макросы</string>
+    <string name="toolbar_button_voice">Микрофон на широкой раскладке</string>
+    <string name="toolbar_button_paste">Вставить</string>
+    <string name="toolbar_button_hide">Скрыть клавиатуру</string>
+    <string name="toolbar_button_emoji">Эмодзи</string>
+    <string name="toolbar_button_emoticons">Текстовые смайлы</string>
+    <string name="toolbar_emoji_category_smileys">Смайлы и эмоции</string>
+    <string name="toolbar_emoji_category_people">Люди и жесты</string>
+    <string name="toolbar_emoji_category_nature">Животные и природа</string>
+    <string name="toolbar_emoji_category_food">Еда и напитки</string>
+    <string name="toolbar_emoji_category_travel">Путешествия и места</string>
+    <string name="toolbar_emoji_category_activities">Занятия</string>
+    <string name="toolbar_emoji_category_objects">Предметы</string>
+    <string name="toolbar_emoji_category_symbols">Символы</string>
+    <string name="toolbar_emoji_category_flags">Флаги</string>
+    <string name="languages_globe_key">Показывать глобус</string>
+    <string name="languages_globe_key_both">Везде</string>
+    <string name="languages_globe_key_phone_only">На телефоне</string>
+    <string name="languages_globe_key_off">Скрыть</string>
+    <string name="languages_globe_key_hint">В режиме «На телефоне» на широкой раскладке вместо глобуса появится Meta. Если скрыть глобус, используйте системное переключение Android. Выбор доступен с Android 14 при двух и более языках.</string>
+</resources>

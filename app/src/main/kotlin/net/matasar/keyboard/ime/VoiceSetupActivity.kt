@@ -3,7 +3,7 @@ package net.matasar.keyboard.ime
 import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
-import android.net.Uri
+import android.content.Context
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
@@ -11,15 +11,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import androidx.core.net.toUri
-import java.io.File
-import java.security.MessageDigest
 import kotlinx.coroutines.*
 import net.matasar.keyboard.R
 
-private const val SIZE = 255076352L
-private const val HASH = "058bf20a7e3ad2184b25178aa4ec00fcaf6f7622d4563641521d0e98f6b7448b"
-
 class VoiceSetupActivity : ComponentActivity() {
+    companion object {
+        fun intent(context: Context, model: VoiceModel, needsFile: Boolean) =
+            Intent(context, VoiceSetupActivity::class.java)
+                .putExtra("model", model.name).putExtra("file", needsFile)
+    }
+    private val model by lazy { VoiceModel.valueOf(requireNotNull(intent.getStringExtra("model"))) }
     private var pending = false
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -43,7 +44,9 @@ class VoiceSetupActivity : ComponentActivity() {
             val progress = AlertDialog.Builder(this@VoiceSetupActivity).setMessage(R.string.voice_check)
                 .setCancelable(false).show()
             val ok = try {
-                withContext(Dispatchers.IO) { importModel(uri) }
+                withContext(Dispatchers.IO) {
+                    contentResolver.openInputStream(uri)?.use { ModelFiles(noBackupFilesDir).install(model, it) } == true
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -51,7 +54,10 @@ class VoiceSetupActivity : ComponentActivity() {
             } finally {
                 progress.dismiss()
             }
-            if (ok) requestMic() else {
+            if (ok) {
+                Toast.makeText(this@VoiceSetupActivity, R.string.voice_ready, Toast.LENGTH_SHORT).show()
+                requestMic()
+            } else {
                 Toast.makeText(this@VoiceSetupActivity, R.string.voice_invalid, Toast.LENGTH_LONG).show()
                 finish()
             }
@@ -63,9 +69,14 @@ class VoiceSetupActivity : ComponentActivity() {
         // Activity result launchers restore pending selections or permissions.
         pending = savedInstanceState?.getBoolean("pending") == true
         if (pending) return
-        if (voiceModel.isFile) requestMic() else {
-            AlertDialog.Builder(this).setTitle(R.string.voice_local).setMessage(R.string.voice_import)
-                .setPositiveButton(android.R.string.ok) { _, _ -> pending = true; picker.launch(arrayOf("*/*")) }
+        if (!intent.getBooleanExtra("file", false)) requestMic() else {
+            AlertDialog.Builder(this).setTitle(model.label)
+                .setMessage(getString(R.string.voice_import, model.variants.joinToString("\n") { it.filename }))
+                .setNeutralButton(R.string.voice_download) { _, _ ->
+                    openDownload(model.variants.first())
+                    finish()
+                }
+                .setPositiveButton(R.string.voice_import_button) { _, _ -> pending = true; picker.launch(arrayOf("*/*")) }
                 .setNegativeButton(android.R.string.cancel) { _, _ -> finish() }
                 .setOnCancelListener { finish() }.show()
         }
@@ -78,29 +89,10 @@ class VoiceSetupActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun importModel(uri: Uri): Boolean {
-        val temporary = File.createTempFile("voice", ".tmp", noBackupFilesDir)
-        try {
-            val digest = MessageDigest.getInstance("SHA-256")
-            val buffer = ByteArray(65536)
-            var total = 0L
-            contentResolver.openInputStream(uri)!!.use { input ->
-                temporary.outputStream().use { output ->
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        total += n
-                        if (total > SIZE) return false
-                        output.write(buffer, 0, n)
-                        digest.update(buffer, 0, n)
-                    }
-                }
-            }
-            return total == SIZE && digest.digest().joinToString("") { "%02x".format(it) } == HASH &&
-                temporary.renameTo(voiceModel)
-        } finally {
-            temporary.delete()
-        }
-    }
+}
+
+internal fun Context.openDownload(asset: VoiceAsset) {
+    runCatching {
+        startActivity(Intent(Intent.ACTION_VIEW, asset.url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
+    }.onFailure { Toast.makeText(this, R.string.voice_browser_error, Toast.LENGTH_LONG).show() }
 }

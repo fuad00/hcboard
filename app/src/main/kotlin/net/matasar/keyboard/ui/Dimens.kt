@@ -1,9 +1,11 @@
 package net.matasar.keyboard.ui
 
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 
 /** The keyboard's metrics. Heights scale with the height setting; widths come from the row. */
 object Dimens {
@@ -60,8 +62,23 @@ object Dimens {
      */
     fun glyphSize(keyHeight: Dp): TextUnit = ((keyHeight - legendLine(keyHeight)).value * 0.75f).coerceIn(10f, 24f).sp
 
+    private const val plainGlyphMaxSp = 26f
+
     /** The glyph on a key with no legend line (the phone's letters): the whole key is its own. */
-    fun plainGlyphSize(keyHeight: Dp): TextUnit = (keyHeight.value * 0.62f).coerceIn(13f, 26f).sp
+    fun plainGlyphSize(keyHeight: Dp): TextUnit = (keyHeight.value * 0.62f).coerceIn(13f, plainGlyphMaxSp).sp
+
+    /**
+     * Upward lift for lowercase phone letters as a share of their font size (2 dp at 26 sp), so
+     * their x-height sits near the optical center of the key while keeping one shared baseline.
+     */
+    const val lowercaseGlyphLiftRatio = 2f / plainGlyphMaxSp
+
+    /** Convert through the actual font scale before snapping the offset to device pixels. */
+    internal fun lowercaseOffsetPx(size: TextUnit, density: Density): Int =
+        with(density) { (-size.toPx() * lowercaseGlyphLiftRatio).roundToInt() }
+
+    /** Upward lift in dp at 1.0 font scale; [KeyButton] applies [lowercaseGlyphLiftRatio] in px so it follows font scale. */
+    fun lowercaseGlyphLift(glyphSize: TextUnit): Dp = (glyphSize.value * lowercaseGlyphLiftRatio).dp
 
     /** A key's icon: 22 dp where there is room, shrinking with the glyph where there is not. */
     fun iconSize(keyHeight: Dp, hasLegendLine: Boolean): Dp =

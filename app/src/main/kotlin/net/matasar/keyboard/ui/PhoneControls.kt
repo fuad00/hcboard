@@ -29,16 +29,16 @@ internal fun PhoneControls(controller: KeyboardController, actions: ToolbarActio
     Box(Modifier.fillMaxWidth().height(controlsHeight).absolutePadding(left = room.left, right = room.right)) {
         if (controller.dictationState != DictationState.IDLE) {
             val listening = controller.dictationState == DictationState.LISTENING
-            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.fill_cancel),
-                Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd)
-                    .size(48.dp).combinedClickable(onClick = actions::cancelDictation).padding(11.dp),
-                tint = colors.onKey)
-            Text(stringResource(if (listening) R.string.voice_listening else R.string.voice_processing),
-                color = colors.onKey, modifier = Modifier.align(Alignment.Center))
-            if (listening) {
+            val status = stringResource(when (controller.dictationState) {
+                DictationState.PREPARING -> R.string.voice_preparing
+                DictationState.LISTENING -> R.string.voice_listening
+                else -> R.string.voice_processing
+            })
+            VoiceStatus(controller, status, listening, Modifier.align(Alignment.Center).padding(horizontal = 50.dp))
+            if (controller.dictationState != DictationState.DECODING) {
                 Icon(painterResource(R.drawable.ic_check), stringResource(R.string.voice_stop),
                     Modifier.align(if (left) Alignment.CenterEnd else Alignment.CenterStart)
-                        .size(48.dp).combinedClickable(onClick = actions::startVoiceInput).padding(10.dp),
+                        .size(48.dp).combinedClickable(onClick = actions::finishDictation).padding(10.dp),
                     tint = colors.onKey)
             }
         } else if (controller.emojiOpen) {
@@ -49,15 +49,17 @@ internal fun PhoneControls(controller: KeyboardController, actions: ToolbarActio
                     controller.onKey(backspaceKey())
                 }).padding(12.dp), tint = colors.onKey)
         } else {
-            val target = if (controller.withGlobe) stringResource(R.string.a11y_key_switch_to, controller.globeTarget().nativeName)
-                else stringResource(R.string.a11y_key_next_language)
-            Icon(painterResource(R.drawable.ic_globe), target,
-                Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd)
-                    .size(48.dp).combinedClickable(
-                        onClick = { controller.onKey(languageKey) },
-                        onLongClickLabel = stringResource(R.string.a11y_action_choose_language),
-                        onLongClick = { controller.onKeyLongPress(languageKey) },
-                    ).padding(11.dp), tint = colors.onKey)
+            if (controller.showPhoneGlobe) {
+                val target = if (controller.withGlobe) stringResource(R.string.a11y_key_switch_to, controller.globeTarget().nativeName)
+                    else stringResource(R.string.a11y_key_next_language)
+                Icon(painterResource(R.drawable.ic_globe), target,
+                    Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd)
+                        .size(48.dp).combinedClickable(
+                            onClick = { controller.onKey(languageKey) },
+                            onLongClickLabel = stringResource(R.string.a11y_action_choose_language),
+                            onLongClick = { controller.onKeyLongPress(languageKey) },
+                        ).padding(11.dp), tint = colors.onKey)
+            }
             if (controller.showVoiceKey) {
                 Icon(painterResource(R.drawable.ic_mic), stringResource(R.string.settings_voice_input),
                     Modifier.align(if (left) Alignment.CenterEnd else Alignment.CenterStart)

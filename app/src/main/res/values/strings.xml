@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">HCBoard Fold</string>
-    <string name="ime_label">HCBoard Fold</string>
+<!-- These inherited screens are English only. Speech translations are checked separately in speech.xml. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="app_name">iKeyboard</string>
+    <string name="ime_label">iKeyboard</string>
     <!-- Subtype names in Android's keyboard list: each language in its own script. -->
     <string name="subtype_en_US" translatable="false">English</string>
     <string name="subtype_uk" translatable="false">Українська</string>
@@ -27,10 +28,10 @@
 
     <string name="enable_title">Set up the keyboard</string>
     <string name="enable_step1_title">1. Enable it</string>
-    <string name="enable_step1_body">Turn on hcboard in the list of on-screen keyboards.</string>
+    <string name="enable_step1_body">Turn on iKeyboard in the list of on-screen keyboards.</string>
     <string name="enable_step1_button">Open keyboard settings</string>
     <string name="enable_step2_title">2. Choose it</string>
-    <string name="enable_step2_body">Pick hcboard as the current input method.</string>
+    <string name="enable_step2_body">Pick iKeyboard as the current input method.</string>
     <string name="enable_step2_button">Choose keyboard</string>
     <string name="enable_done">Done</string>
     <string name="enable_not_yet">Not yet</string>
@@ -38,7 +39,7 @@
     <string name="enable_open_settings">Open settings</string>
     <string name="enable_privacy_policy">Privacy policy</string>
 
-    <string name="settings_title">HCBoard Fold settings</string>
+    <string name="settings_title">iKeyboard settings</string>
     <string name="settings_section_look">Look</string>
     <string name="settings_section_feel">Feel</string>
     <string name="settings_section_wide">Wide keyboard</string>
@@ -89,16 +90,43 @@
     <string name="settings_bottom_padding_hint">Automatic keeps the keys clear of the system\'s bar and its buttons. Turn it off to set the space yourself, smaller or larger.</string>
     <string name="settings_haptics">Haptic tick on key press</string>
     <string name="settings_previews">Show key preview on press</string>
+    <string name="settings_return_to_letters">Return to letters on space after typing or deleting a symbol (except in terminals and number fields)</string>
     <string name="settings_double_space_period">Double-space full stop: two quick spaces after a word type \". \"</string>
     <string name="settings_always_show_toolbar">Always show toolbar buttons</string>
-    <string name="settings_voice_input">Microphone button for voice input</string>
-    <string name="settings_voice_keyboard">Voice keyboard</string>
-    <string name="settings_voice_keyboard_hint">Only keyboards that are turned on in Android\'s keyboard settings are listed. Don\'t see yours? Turn it on there.</string>
-    <string name="settings_voice_keyboard_open">Android keyboard settings</string>
+    <string name="settings_toolbar_open">Configure toolbar</string>
+    <string name="toolbar_title">Toolbar</string>
+    <string name="toolbar_preview_hint">Button limit per side: %1$d. On a phone, the larger side folds when toolbar folding is on.</string>
+    <string name="toolbar_side_left">Left (%1$d/%2$d)</string>
+    <string name="toolbar_side_right">Right (%1$d/%2$d)</string>
+    <string name="toolbar_side_empty">No buttons on this side.</string>
+    <string name="toolbar_side_full">Button limit reached (%1$d).</string>
+    <string name="toolbar_settings_required">Cannot be removed</string>
+    <string name="toolbar_voice_unavailable_short">Microphone disabled in Voice input</string>
+    <string name="toolbar_move_left">Move to left</string>
+    <string name="toolbar_move_right">Move to right</string>
+    <string name="toolbar_remove">Remove</string>
+    <string name="toolbar_reset">Reset to defaults</string>
+    <string name="toolbar_button_settings">Settings</string>
+    <string name="toolbar_button_passwords">Password manager</string>
+    <string name="toolbar_button_macros">Macros</string>
+    <string name="toolbar_button_voice">Voice input (wide layout)</string>
+    <string name="toolbar_button_paste">Paste</string>
+    <string name="toolbar_button_hide">Hide keyboard</string>
+    <string name="toolbar_button_emoji">Emoji</string>
+    <string name="toolbar_button_emoticons">Text smiles</string>
+    <string name="toolbar_emoji_category_smileys">Smileys and emotion</string>
+    <string name="toolbar_emoji_category_people">People and gestures</string>
+    <string name="toolbar_emoji_category_nature">Animals and nature</string>
+    <string name="toolbar_emoji_category_food">Food and drink</string>
+    <string name="toolbar_emoji_category_travel">Travel and places</string>
+    <string name="toolbar_emoji_category_activities">Activities</string>
+    <string name="toolbar_emoji_category_objects">Objects</string>
+    <string name="toolbar_emoji_category_symbols">Symbols</string>
+    <string name="toolbar_emoji_category_flags">Flags</string>
     <string name="settings_editing_shortcuts">Ctrl+A/C/V/X as select, copy, paste, cut in text fields</string>
     <string name="settings_double_tap_lock">Double-tap a modifier to lock it</string>
     <string name="settings_section_languages">Languages</string>
-    <string name="settings_languages_hint">English is always on. Turn on additional languages below. With more than one language on, a globe key appears: tap it to switch, hold it to pick.</string>
+    <string name="settings_languages_hint">English is always on. Turn on additional languages below. With more than one language on, a globe key appears unless hidden below: tap it to switch, hold it to pick.</string>
     <string name="settings_ru_bg_vocabulary">Bulgarian vocabulary on Russian keyboard</string>
     <string name="settings_ru_bg_vocabulary_hint">Suggestions and glide for Bulgarian words while using Russian layout</string>
     <string name="settings_bg_layout">Bulgarian layout</string>
@@ -118,7 +146,7 @@
     <string name="settings_glide_trail">Show the trail while gliding</string>
 
     <string name="fill_title">Fill a login</string>
-    <string name="fill_hint">Pick a login from your password manager. hcboard types it into the form you came from (only the password, if you came from a password field or a terminal) and never shows it here.</string>
+    <string name="fill_hint">Pick a login from your password manager. iKeyboard types it into the form you came from (only the password, if you came from a password field or a terminal) and never shows it here.</string>
     <string name="fill_no_service">No password manager is set to fill passwords. Choose one, then open this again.</string>
     <string name="fill_login_label">Login</string>
     <string name="fill_password_label">Password</string>
@@ -187,6 +215,11 @@
     <string name="languages_title">Languages</string>
     <string name="languages_section_on">On</string>
     <string name="languages_section_more">More languages</string>
+    <string name="languages_globe_key">Show globe key</string>
+    <string name="languages_globe_key_both">Both</string>
+    <string name="languages_globe_key_phone_only">Phone only</string>
+    <string name="languages_globe_key_off">Off</string>
+    <string name="languages_globe_key_hint">Phone only keeps the globe on the phone board and returns the wide board\'s Meta key; Off hides it on both and relies on Android\'s own keyboard switcher (Android 14 and later). Switch a second language on to choose.</string>
     <string name="languages_globe_side">Globe position</string>
     <string name="languages_globe_side_left">Left</string>
     <string name="languages_globe_side_right">Right</string>
@@ -233,7 +266,7 @@
     <string name="settings_macros_open">Edit macros</string>
     <string name="settings_section_about">About</string>
     <string name="licences_title">Open-source licences</string>
-    <string name="licences_hint">hcboard is free software under the Apache License 2.0. It includes code and word lists from other projects, and the libraries it is built on, named below with their licences, followed by the full licence texts.</string>
+    <string name="licences_hint">iKeyboard is free software under the Apache License 2.0. It includes code and word lists from other projects, and the libraries it is built on, named below with their licences, followed by the full licence texts.</string>
     <string name="licences_libraries">Libraries in this app</string>
     <string name="licences_apache">Apache License 2.0</string>
     <string name="licences_bsd">BSD 3-Clause: Protocol Buffers, repackaged by The Android Open Source Project inside androidx.datastore</string>
@@ -279,14 +312,4 @@
     <!-- Announced when the letters come up; the argument is the language's own name. -->
     <string name="a11y_layer_letters">Letters, %1$s</string>
     <string name="a11y_emoji">Emoji</string>
-    <string name="voice_local">GigaAM-Dev · Russian offline</string>
-    <string name="voice_import">Select GigaAM-Dev-Q8_0.gguf (255 MB) from your files. HCBoard verifies the file and keeps a private copy. Audio stays in memory on this device.</string>
-    <string name="voice_check">Verifying model…</string>
-    <string name="voice_permission">Allow microphone access in app settings to dictate locally.</string>
-    <string name="voice_invalid">Could not import the model. Check free space and select the original GigaAM-Dev-Q8_0.gguf file.</string>
-    <string name="voice_failed">Could not hear or transcribe speech. Please try again.</string>
-    <string name="voice_listening">Listening…</string>
-    <string name="voice_stop">Stop and insert</string>
-    <string name="voice_processing">Transcribing…</string>
-    <string name="voice_setup">Set up local dictation</string>
 </resources>

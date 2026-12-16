@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.painterResource
@@ -48,6 +49,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -122,11 +124,16 @@ fun KeyButton(
     verticalInset: Dp = 0.dp,
 ) {
     val colors = LocalKeyboardColors.current
+    val density = LocalDensity.current
     val view = LocalView.current
     val longPressMs = LocalViewConfiguration.current.longPressTimeoutMillis
     val scope = rememberCoroutineScope()
     var pressed by remember { mutableStateOf(false) }
     var bounds by remember { mutableStateOf(Rect.Zero) }
+    val insetXPx = with(density) { horizontalInset.toPx() }
+    val insetYPx = with(density) { verticalInset.toPx() }
+    val currentInsetXPx by rememberUpdatedState(insetXPx)
+    val currentInsetYPx by rememberUpdatedState(insetYPx)
     val currentCallbacks by rememberUpdatedState(callbacks)
     val currentHaptics by rememberUpdatedState(haptics)
     val currentRepeats by rememberUpdatedState(repeats)
@@ -150,18 +157,31 @@ fun KeyButton(
             // one's place ends for the key it began on, not for the newcomer.
             private var pressedKey: Key? = null
 
+            private fun visibleBounds(): Rect = if (currentInsetXPx == 0f && currentInsetYPx == 0f) {
+                bounds
+            } else {
+                val left = bounds.left + currentInsetXPx
+                val top = bounds.top + currentInsetYPx
+                Rect(
+                    left = left,
+                    top = top,
+                    right = (bounds.right - currentInsetXPx).coerceAtLeast(left),
+                    bottom = (bounds.bottom - currentInsetYPx).coerceAtLeast(top),
+                )
+            }
+
             override fun onPressStart() {
                 pressed = true
                 repeated = false
                 pressedKey = currentKey
                 if (currentHaptics) view.keyDownTick()
-                currentCallbacks.onPressStart(currentKey, bounds)
+                currentCallbacks.onPressStart(currentKey, visibleBounds())
                 if (currentRepeats) {
                     repeatJob = scope.launch {
                         delay(REPEAT_DELAY_MS)
                         while (isActive) {
                             repeated = true
-                            if (!currentCallbacks.onRepeat(currentKey)) break
+                            if (!currentCallbacks.onRepeat(pressedKey ?: currentKey)) break
                             delay(REPEAT_INTERVAL_MS)
                         }
                     }
@@ -178,7 +198,7 @@ fun KeyButton(
 
             override fun onLongPress(): LongPressResult {
                 if (currentRepeats) return LongPressResult.HANDLED
-                return currentCallbacks.onLongPress(currentKey, bounds)
+                return currentCallbacks.onLongPress(pressedKey ?: currentKey, visibleBounds())
             }
 
             override fun onLongPressMove(position: Offset) =
@@ -213,7 +233,13 @@ fun KeyButton(
             }
             .onGloballyPositioned { bounds = it.boundsInRoot(); onBounds?.invoke(key, bounds) }
             // The touch rectangle includes the visible gutter and never shrinks or rounds.
-            .keyGestures(key.id, longPressMs, listener, movedCancelsLongPress = key.action is KeyAction.Letter)
+            .keyGestures(
+                key.id,
+                longPressMs,
+                listener,
+                movedCancelsLongPress = key.action is KeyAction.Letter,
+                horizontalInsetPx = insetXPx,
+            )
             .padding(horizontal = horizontalInset, vertical = verticalInset)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .shadow(
@@ -229,7 +255,8 @@ fun KeyButton(
     ) {
         if (!showLabel) return@Box
         // Every key centers its main glyph in the key, so all letters in a row share the exact
-        // same vertical center and baseline.
+        // same vertical center and baseline (lowercase phone letters add a uniform upward lift so
+        // their x-height sits near the optical center while keeping that shared baseline).
         //
         // On keys with alts, compact legends sit in the top corners (the shifted symbol top-start,
         // the Fn meaning top-end) above the centered glyph. On the 60% board (legendBand = true),
@@ -293,7 +320,7 @@ fun KeyButton(
                         // Align the x-height on a shared baseline. Keep icons, capitals,
                         // touch bounds and the PC board with corner legends unchanged.
                         !sizedForLegendLine && key.action is KeyAction.Letter && label.firstOrNull()?.isLowerCase() == true ->
-                            Modifier.offset(y = (-2).dp * (size.value / 26f))
+                            Modifier.offset { IntOffset(0, Dimens.lowercaseOffsetPx(size, this)) }
                         else -> Modifier
                     },
                 )

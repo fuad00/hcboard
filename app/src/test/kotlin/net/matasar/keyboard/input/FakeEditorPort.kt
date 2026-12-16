@@ -53,7 +53,8 @@ class FakeEditorPort(
     override fun keyDown(keyCode: Int, metaState: Int) { keyEvents += "down:$keyCode,$metaState" }
     override fun keyUp(keyCode: Int, metaState: Int) { keyEvents += "up:$keyCode,$metaState" }
     override fun performEditorAction(actionId: Int): Boolean { editorActions += actionId; return acceptsEditorAction }
-    override fun performContextMenuAction(id: Int): Boolean { contextActions += id; return true }
+    var acceptsContextAction = true
+    override fun performContextMenuAction(id: Int): Boolean { contextActions += id; return acceptsContextAction }
     override fun setSelection(start: Int, end: Int): Boolean { selections += start to end; return acceptsSetSelection }
 
     override fun batch(edits: () -> Unit) {

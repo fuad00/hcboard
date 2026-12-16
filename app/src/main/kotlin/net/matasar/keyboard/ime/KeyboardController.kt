@@ -52,7 +52,9 @@ import net.matasar.keyboard.nlp.Apostrophes
 import net.matasar.keyboard.nlp.Candidates
 import net.matasar.keyboard.nlp.CustomWord
 import net.matasar.keyboard.nlp.WordCandidates
+import net.matasar.keyboard.settings.GlobeKey
 import net.matasar.keyboard.settings.GlobeTap
+import net.matasar.keyboard.settings.ToolbarLayout
 
 /** The two things a key can ask of the service rather than the editor. */
 interface SystemActions {
@@ -74,6 +76,17 @@ class KeyboardController(
 ) {
     // Track intent without reading the editor or retaining typed characters.
     private var returnOnSpace = false
+
+    var returnToLetters: Boolean = true
+        set(value) {
+            field = value
+            if (!value) returnOnSpace = false
+        }
+
+    private fun canReturnOnSpace(): Boolean =
+        returnToLetters && layer != LayerId.LETTERS && !terminalField && fieldKind != FieldKind.NUMBER &&
+            fieldInputType?.and(InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_NUMBER &&
+            !modifiers.anyMetaActive && !fnActive && !emojiOpen
 
     var layer: LayerId by mutableStateOf(LayerId.LETTERS)
         private set
@@ -104,8 +117,23 @@ class KeyboardController(
     var emojiOpen by mutableStateOf(false)
     var languageSheetOpen: Boolean by mutableStateOf(false)
 
-    /** The globe key exists only when there is something to switch to. */
-    val withGlobe: Boolean get() = enabledLanguages.size > 1
+    /** Setting: which boards show the built-in globe key when two or more languages are on. */
+    var globeKey: GlobeKey by mutableStateOf(GlobeKey.BOTH)
+
+    /** Whether there is more than one language to tell apart or switch between. */
+    val hasMultipleLanguages: Boolean get() = enabledLanguages.size > 1
+
+    /** With one language the bottom globe opens the system keyboard switcher. */
+    val showPhoneGlobe: Boolean get() = !hasMultipleLanguages || globeKey.onPhone
+
+    /** Whether the phone globe switches between our own languages. */
+    val phoneWithGlobe: Boolean get() = hasMultipleLanguages && globeKey.onPhone
+
+    /** Whether the 60% board shows the built-in globe key; otherwise Meta takes its slot. */
+    val wideWithGlobe: Boolean get() = hasMultipleLanguages && globeKey.onWide
+
+    /** Whether at least one board shows the built-in globe key. */
+    val withGlobe: Boolean get() = hasMultipleLanguages && globeKey != GlobeKey.OFF
 
     /** Setting: which side of the phone's bottom row the globe sits on. */
     var globeSide: GlobeSide by mutableStateOf(GlobeSide.LEFT)
@@ -127,13 +155,13 @@ class KeyboardController(
 
     /** The phone layout for the current language, built once per language, layout, globe and its side, number row and field marks. */
     val phoneLayout: KeyboardLayout
-        get() = PhoneLayoutKey(keysLanguage, withGlobe, numberRowShown, fieldMarks, globeSide).let { key ->
+        get() = PhoneLayoutKey(keysLanguage, phoneWithGlobe, numberRowShown, fieldMarks, globeSide).let { key ->
             layoutCache.getOrPut(key) { phoneLayout(key.language, key.withGlobe, key.numberRow, key.marks, key.globeSide) }
         }
 
     /** The 60% board for the current language, built the same way. */
     val wideLayout: KeyboardLayout
-        get() = keysLanguage.let { keys -> wideLayoutCache.getOrPut(keys to withGlobe) { wideLayout(keys, withGlobe) } }
+        get() = keysLanguage.let { keys -> wideLayoutCache.getOrPut(keys to wideWithGlobe) { wideLayout(keys, wideWithGlobe) } }
 
     /** The enabled languages in cycling order. */
     val enabledLanguageList: List<Language>
@@ -280,7 +308,12 @@ class KeyboardController(
 
     /** Setting: whether to show the dictation button. */
     var voiceInputEnabled: Boolean by mutableStateOf(true)
+    /** Setting: which buttons sit on the left and right sides of the top toolbar. */
+    var toolbar: ToolbarLayout by mutableStateOf(ToolbarLayout.DEFAULT)
 
+    internal var clipboardImage by mutableStateOf<ClipboardImage?>(null)
+    var voiceLabel by mutableStateOf("")
+    var voiceDraft by mutableStateOf("")
     var dictationState by mutableStateOf(DictationState.IDLE)
     var voiceAvailable: Boolean by mutableStateOf(false)
 
@@ -296,7 +329,11 @@ class KeyboardController(
      * check that the text still ends as they left it before they act.
      */
     fun onRestartInput(info: EditorInfo?) {
-        returnOnSpace = false
+        // A shared Compose host may report an unknown field ID for multiple editors.
+        if (info == null || info.fieldId <= 0 || info.fieldId != lastFieldId ||
+            info.packageName != fieldPackage || info.inputType != fieldInputType ||
+            !dispatcher.matchesCursor(info.initialSelStart, info.initialSelEnd)) returnOnSpace = false
+        lastFieldId = info?.fieldId
         startsAndRestarts++
         dispatcher.liftModifiers()
         dispatcher.resetCursor(info?.initialSelStart ?: -1, info?.initialSelEnd ?: -1)
@@ -463,6 +500,8 @@ class KeyboardController(
         returnOnSpace = false
         emojiOpen = false
         toolbarExpanded = false
+        emojiBalloonOpen = false
+        emoticonBalloonOpen = false
         wordToAdd = null
         dispatcher.fieldLeft(fieldPackage)
     }
@@ -513,6 +552,12 @@ class KeyboardController(
     /** Whether the gear's sheet (developer mode, settings) is open. */
     var settingsSheetOpen: Boolean by mutableStateOf(false)
 
+    /** Whether the emoji balloon anchored to the toolbar's emoji button is open. */
+    var emojiBalloonOpen: Boolean by mutableStateOf(false)
+
+    /** Whether the plain-text smiles balloon anchored to the toolbar's text smiles button is open. */
+    var emoticonBalloonOpen: Boolean by mutableStateOf(false)
+
     /** The id of the macro playing now, for the sheet's Stop; null when none is. */
     var runningMacro: String? by mutableStateOf(null)
         private set
@@ -527,6 +572,7 @@ class KeyboardController(
 
     /** The app of the focused field, as the last [onStartInput] reported it. */
     private var fieldPackage: String? = null
+    private var lastFieldId: Int? = null
 
     /** Counts the fields started, so a macro can wait for the next one after a Tab. */
     private val fieldStarts = MutableStateFlow(0)
@@ -597,7 +643,7 @@ class KeyboardController(
     private fun labelFor(key: Key, shift: Boolean, fn: Boolean): String {
         // With English alone there is nothing to tell apart, so space stays blank. The key keeps
         // its label, which is its id and what TalkBack reads.
-        if (key.action == KeyAction.Space && !withGlobe) return ""
+        if (key.action == KeyAction.Space && !hasMultipleLanguages) return ""
         if (modifiers.anyMetaActive && key.action is KeyAction.Letter && key.slot != null) return key.slot.uppercase()
         fnLabel(key, shift, fn)?.let { return it }
         return when (val action = key.action) {
@@ -622,6 +668,7 @@ class KeyboardController(
         returnOnSpace = false
         dispatcher.fieldLeft(fieldPackage)
         fieldPackage = info?.packageName
+        lastFieldId = info?.fieldId
         // A macro follows its own Tab into the next field of the same app, never into another app.
         if (macroJob != null && fieldPackage != macroPackage) stopMacro()
         fieldStarts.value++
@@ -645,10 +692,7 @@ class KeyboardController(
         capsModes = info?.let { capsModesOf(it.inputType) } ?: 0
         autoCancelledAtMs = null
         suggestions = emptyList()
-        managerSheetOpen = false
-        macroSheetOpen = false
-        settingsSheetOpen = false
-        emojiOpen = false
+        closeToolbarSheets()
         languageSheetOpen = false
         clearCandidates()
         declined.clear()
@@ -673,9 +717,7 @@ class KeyboardController(
         pressedAs.clear()
         endTrackpad()
         suggestions = emptyList()
-        managerSheetOpen = false
-        macroSheetOpen = false
-        settingsSheetOpen = false
+        closeToolbarSheets()
         // No field at all: TYPE_NULL, which no override reaches, so a stored answer landing late
         // cannot turn the strip back on after the field has gone.
         fieldInputType = InputType.TYPE_NULL
@@ -706,11 +748,25 @@ class KeyboardController(
         settingsSheetOpen = open
     }
 
+    fun toggleEmojiBalloon() {
+        val open = !emojiBalloonOpen
+        closeToolbarSheets()
+        emojiBalloonOpen = open
+    }
+
+    fun toggleEmoticonBalloon() {
+        val open = !emoticonBalloonOpen
+        closeToolbarSheets()
+        emoticonBalloonOpen = open
+    }
+
     private fun closeToolbarSheets() {
         emojiOpen = false
         managerSheetOpen = false
         macroSheetOpen = false
         settingsSheetOpen = false
+        emojiBalloonOpen = false
+        emoticonBalloonOpen = false
     }
 
     /**
@@ -820,8 +876,8 @@ class KeyboardController(
     private val doubleTapWindowMs: Long get() = if (doubleTapLock) Latch.DOUBLE_TAP_WINDOW_MS else 0L
 
     fun onKey(key: Key) {
-        if (key.action == KeyAction.Enter) returnOnSpace = false
-        if (key.action == KeyAction.Backspace) returnOnSpace = layer != LayerId.LETTERS && !emojiOpen
+        if (key.action == KeyAction.Enter || key.action is KeyAction.KeyCode) returnOnSpace = false
+        if (key.action == KeyAction.Backspace) returnOnSpace = canReturnOnSpace()
         if (key.action != KeyAction.SwitchLanguage) globeTapsInARow = false
         wordToAdd = null
         passwordTyped = false
@@ -875,7 +931,7 @@ class KeyboardController(
             }
             is KeyAction.Text -> {
                 val text = if (shiftActive && action.shifted != null) action.shifted else action.text
-                returnOnSpace = layer != LayerId.LETTERS && !emojiOpen && !modifiers.anyMetaActive
+                returnOnSpace = canReturnOnSpace()
                 when {
                     modifiers.anyMetaActive -> sendCombo(text, key)
                     text in SEPARATORS -> commitSeparator(text)
@@ -889,15 +945,16 @@ class KeyboardController(
             }
             KeyAction.Space -> {
                 val previous = lastSpaceAt
+                val shouldReturn = returnOnSpace
                 lastSpaceAt = null
+                returnOnSpace = false
                 when {
                     modifiers.anyMetaActive -> sendCombo(" ", key)
                     periodShortcut(previous) -> { dispatcher.replaceWordBeforeCursor(" ", ". "); candidates = null }
                     else -> {
                         commitSeparator(" ")
                         lastSpaceAt = clock()
-                        if (returnOnSpace) layer = LayerId.LETTERS
-                        returnOnSpace = false
+                        if (shouldReturn && canReturnOnSpace()) layer = LayerId.LETTERS
                     }
                 }
                 afterKey()
@@ -922,17 +979,22 @@ class KeyboardController(
                 layer = action.layer
             }
             is KeyAction.KeyCode -> {
+                returnOnSpace = false
                 val code = if (modifiers.isActive(ModifierKey.FN) && action.fnKeyCode != null) action.fnKeyCode else action.keyCode
                 dispatcher.sendKey(code, modifiers.metaState())
                 candidates = null
                 afterKey()
             }
             is KeyAction.Modifier -> onModifierTap(action.modifier)
-            KeyAction.Emoji -> emojiOpen = !emojiOpen
+            KeyAction.Emoji -> {
+                val open = !emojiOpen
+                closeToolbarSheets()
+                emojiOpen = open
+            }
             KeyAction.HideKeyboard -> systemActions?.hideKeyboard()
-            // With one language enabled the globe is absent; a switch action then goes to the system switcher.
+            // With two or more languages enabled, a switch always cycles our own languages; with one, it goes to the system switcher.
             KeyAction.SwitchLanguage -> {
-                if (withGlobe) nextLanguage() else systemActions?.switchToNextInputMethod()
+                if (hasMultipleLanguages) nextLanguage() else systemActions?.switchToNextInputMethod()
                 afterKey()
             }
         }
@@ -943,6 +1005,7 @@ class KeyboardController(
      * through the editor's own actions; everything else is a key event with meta state.
      */
     private fun sendCombo(text: String, key: Key) {
+        returnOnSpace = false
         // A letter sends the key of the slot it sits in: Ctrl+С on a Cyrillic board is Ctrl+C.
         val physical = key.slot?.let { if (shiftActive) it.uppercase() else it.toString() } ?: text
         val onlyCtrl = modifiers.active.filter { it != ModifierKey.FN } == listOf(ModifierKey.CTRL)
@@ -1094,7 +1157,7 @@ class KeyboardController(
      */
     fun onKeyRepeat(key: Key): Boolean {
         if (repeatField != startsAndRestarts) return false
-        if (key.action == KeyAction.Backspace) returnOnSpace = layer != LayerId.LETTERS && !emojiOpen
+        if (key.action == KeyAction.Backspace) returnOnSpace = canReturnOnSpace()
         // As a tap does: Ctrl+Backspace held deletes a word per tick. Fn is the forward delete below.
         if (key.action == KeyAction.Backspace && modifiers.anyMetaActive && !fnActive) {
             dispatcher.sendKey(KeyEvent.KEYCODE_DEL, modifiers.metaState())
@@ -1110,6 +1173,7 @@ class KeyboardController(
         if (action is KeyAction.KeyCode) {
             val code = if (fnActive && action.fnKeyCode != null) action.fnKeyCode else action.keyCode
             if (code.isDpadArrow()) {
+                returnOnSpace = false
                 dispatcher.sendKey(code, modifiers.metaState())
                 candidates = null
                 noteRepeat(key)
@@ -1139,7 +1203,7 @@ class KeyboardController(
 
     fun onKeyLongPress(key: Key) {
         when (val action = key.action) {
-            KeyAction.SwitchLanguage -> languageSheetOpen = withGlobe
+            KeyAction.SwitchLanguage -> languageSheetOpen = hasMultipleLanguages
             KeyAction.Shift -> {
                 shift = shift.longPress()
                 autoCancelledAtMs = null
@@ -1350,6 +1414,7 @@ class KeyboardController(
      */
     fun onSelectionChanged(oldStart: Int = -1, oldEnd: Int = -1, newStart: Int = -1, newEnd: Int = -1) {
         if (dispatcher.cursorUpdate(oldStart, oldEnd, newStart, newEnd)) {
+            returnOnSpace = false
             phantomEnd = null
             lastGlideWord = null
             lastGlideCommit = null
@@ -1465,6 +1530,14 @@ class KeyboardController(
         return true
     }
 
+    fun selectAll() {
+        if (terminalField || dictationState != DictationState.IDLE) return
+        if (dispatcher.sendEditingAction(EditingAction.SELECT_ALL)) {
+            lastSpaceAt = null
+            clearCandidates()
+        }
+    }
+
     /**
      * The toolbar's paste: the clipboard's text goes in through the dispatcher like typed text,
      * and the strip and the automatic capital follow what is now before the cursor. It is not a
@@ -1484,12 +1557,30 @@ class KeyboardController(
 
     /** A chosen accent goes in like a letter: it consumes a one-shot shift. */
     fun commitAccent(text: String) {
-        returnOnSpace = layer != LayerId.LETTERS
+        returnOnSpace = canReturnOnSpace()
         lastSpaceAt = null
         dispatcher.commitText(text)
         lastAutocorrect = null
         refreshCandidates()
         afterKey()
+    }
+
+    /** Inserts an emoji picked from the balloon and closes the balloon immediately. */
+    fun commitEmoji(emoji: String) = commitBalloonText(emoji)
+
+    /** Inserts a plain-text smile or kaomoji picked from the balloon and closes it immediately. */
+    fun commitEmoticon(emoticon: String) = commitBalloonText(emoticon)
+
+    private fun commitBalloonText(text: String) {
+        val owed = phantomEnd?.takeIf { !modifiers.anyActive && dispatcher.textEndsWith(it) }
+        phantomEnd = null
+        lastSpaceAt = null
+        lastAutocorrect = null
+        clearCandidates()
+        dispatcher.commitText(if (owed != null) " $text" else text)
+        afterKey()
+        emojiBalloonOpen = false
+        emoticonBalloonOpen = false
     }
 
     /**
@@ -1498,6 +1589,7 @@ class KeyboardController(
      * By word is Ctrl and an arrow, which is how Android's own text fields move by word.
      */
     fun moveCursor(steps: Int, byWord: Boolean) {
+        if (steps != 0) returnOnSpace = false
         if (byWord) {
             val key = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
             repeat(kotlin.math.abs(steps)) { dispatcher.sendKey(key, KeyEvent.META_CTRL_ON) }
@@ -1517,7 +1609,7 @@ class KeyboardController(
     /** More horizontal travel while space is held. */
     fun trackpadMove(dxPx: Float) {
         val steps = trackpadGesture?.move(dxPx) ?: return
-        if (steps != 0) dispatcher.moveCursor(steps)
+        if (steps != 0) moveCursor(steps, byWord = false)
     }
 
     fun endTrackpad() {

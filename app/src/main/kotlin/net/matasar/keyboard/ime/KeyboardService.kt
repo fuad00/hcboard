@@ -83,6 +83,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.matasar.keyboard.macro.MacroStore
 import net.matasar.keyboard.macro.MacrosActivity
+import net.matasar.keyboard.settings.GlobeKey
 import net.matasar.keyboard.settings.Prefs
 import net.matasar.keyboard.settings.Settings
 import net.matasar.keyboard.settings.SettingsActivity
@@ -115,7 +116,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
     override val viewModelStore: ViewModelStore get() = store
     override val savedStateRegistry: SavedStateRegistry get() = savedStateController.savedStateRegistry
 
-    internal val controller = KeyboardController(InputDispatcher(AndroidEditorPort { currentInputConnection }))
+    internal val controller = KeyboardController(InputDispatcher(AndroidEditorPort(::editVoiceDraft) { currentInputConnection }))
 
     /** A language's glide engine and candidate engine, over one shared word list. */
     private class LanguageEngines(val glide: GlideEngine, val candidates: Candidates)
@@ -127,18 +128,108 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
 
     private var portugueseSpelling = PortugueseSpelling.PORTUGAL
 
-    /** The voice keyboard picked in settings, or null for local GigaAM-Dev. */
+    /** The voice keyboard picked in settings, or null for offline speech. */
     private var preferredVoiceKeyboard: String? = null
+    private var liveDictation = true
+    private var voiceLanguage = VoiceLanguage.AUTOMATIC
+    private var developerTerms = true
+    private var vocabularyHelp = true
+    private val modelFiles by lazy { ModelFiles(noBackupFilesDir) }
+    private var preparing: kotlinx.coroutines.Job? = null
+    private var voiceEditor: android.view.inputmethod.InputConnection? = null
+    private var inlineDraft = false
+    private var composing = false
+    private var draft = MixedDraft()
+    private var showLive = false
+    private var hideAfterDictation = false
+
     private val dictation by lazy {
-        Dictation(this, lifecycleScope, { controller.dictationState = it }) { text ->
-            if (isInputViewShown && controller.showVoiceKey && currentInputConnection != null) {
-                if (text != null) controller.insertText(text)
-                else android.widget.Toast.makeText(this, R.string.voice_failed, android.widget.Toast.LENGTH_SHORT).show()
+        Dictation(this, lifecycleScope, { controller.dictationState = it }, ::reviseSpeech) { success ->
+            val hide = hideAfterDictation
+            hideAfterDictation = false
+            val text = draft.render()
+            if (success && text.isNotEmpty() && voiceEditor === currentInputConnection &&
+                voiceEditor != null && isInputViewShown && controller.showVoiceKey) {
+                resetDraft()
+                controller.insertText(text)
+            } else {
+                finishVisibleDraft()
+                if ((!success || text.isEmpty()) && isInputViewShown) {
+                    android.widget.Toast.makeText(this, R.string.voice_failed, android.widget.Toast.LENGTH_SHORT).show()
+                }
             }
+            if (hide) requestHideSelf(0)
         }
     }
 
-    override fun cancelDictation() = dictation.cancel()
+    private fun reviseSpeech(segment: Int, text: String) {
+        if (voiceEditor == null) return
+        draft.revise(segment, text)
+        if (showLive) showDraft(draft.render())
+    }
+
+    private fun editVoiceDraft(text: String, before: Int): Boolean {
+        val editor = voiceEditor ?: return false
+        if (!inlineDraft || editor !== currentInputConnection || !isInputViewShown) return false
+        if (!showLive && before > draft.manual.length) return false
+        if (!draft.edit(text, before)) return false
+        dictation.splitAt(draft.boundary)
+        showDraft(if (showLive) draft.render() else draft.manual)
+        return true
+    }
+
+    private fun showDraft(text: String) {
+        val editor = voiceEditor ?: return
+        if (editor !== currentInputConnection || !isInputViewShown || !controller.showVoiceKey) {
+            detachDictation()
+            return
+        }
+        if (inlineDraft && text.isEmpty()) {
+            if (composing) {
+                composing = false
+                editor.commitText("", 1)
+            }
+            return
+        }
+        if (inlineDraft) {
+            if (editor.setComposingText(text, 1)) {
+                composing = true
+                return
+            }
+            inlineDraft = false
+        }
+        // Terminals and selected text stay untouched until confirmation.
+        controller.voiceDraft = text.takeLast(24)
+    }
+
+    private fun resetDraft() {
+        voiceEditor = null
+        controller.voiceDraft = ""
+        composing = false
+        inlineDraft = false
+        draft = MixedDraft()
+        showLive = false
+    }
+
+    // Leave the complete visible span in place, including any manual edits.
+    // Never replay a transcript into a newly focused editor.
+    private fun finishVisibleDraft() {
+        val editor = voiceEditor?.takeIf { composing && it === currentInputConnection }
+        resetDraft()
+        editor?.finishComposingText()
+    }
+
+    private fun detachDictation() {
+        hideAfterDictation = false
+        preparing?.cancel()
+        preparing = null
+        dictation.cancel()
+        finishVisibleDraft()
+    }
+
+    override fun finishDictation() {
+        if (voiceEditor != null) dictation.stopRecording() else detachDictation()
+    }
 
     /** The user's own words, by language tag; applied to every word list as it loads. */
     private var customWords: CustomWords = emptyMap()
@@ -276,8 +367,13 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
                 controller.numberRow = settings.numberRow
                 controller.bulgarianLayout = settings.bulgarianLayout
                 controller.globeSide = settings.globeSide
-                if (!settings.voiceInput || preferredVoiceKeyboard != settings.voiceKeyboard) dictation.cancel()
+                if (!settings.voiceInput || preferredVoiceKeyboard != settings.voiceKeyboard) detachDictation()
+                voiceLanguage = settings.voiceLanguage
+                developerTerms = settings.developerTerms
+                vocabularyHelp = settings.vocabularyHelp
+                liveDictation = settings.liveDictation
                 controller.voiceInputEnabled = settings.voiceInput
+                controller.toolbar = settings.toolbar
                 preferredVoiceKeyboard = settings.voiceKeyboard
                 controller.suggestionsEnabled = settings.suggestions
                 // Only the field report reads this copy, which is written before any field opens;
@@ -286,9 +382,11 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
                 controller.autoCorrect = settings.autoCorrect
                 controller.autoCapitalize = settings.autoCapitalize
                 controller.doubleSpacePeriod = settings.doubleSpacePeriod
+                controller.returnToLetters = settings.returnToLetters
                 autoBottomPadding = settings.bottomPaddingAuto
                 manualBottomPaddingDp = settings.bottomPaddingDp
                 controller.enabledLanguages = settings.enabledLanguages
+                controller.globeKey = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) settings.globeKey else GlobeKey.BOTH
                 controller.globeTap = settings.globeTap
                 // The persisted choice is authoritative: follow it when it changes under us, and
                 // fall back to the first enabled language when the current one was switched off.
@@ -591,7 +689,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
      * fill screen's own form never takes either.
      */
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
-        dictation.cancel()
+        detachDictation()
         super.onStartInput(attribute, restarting)
         // Our own screens are skipped: the report is read on the settings screen, and walking
         // there must not overwrite what the app being diagnosed reported.
@@ -613,7 +711,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
     }
 
     override fun onStartInputView(editorInfo: EditorInfo?, restarting: Boolean) {
-        dictation.cancel()
+        detachDictation()
         super.onStartInputView(editorInfo, restarting)
         if (!restarting) {
             controller.onStartInput(editorInfo)
@@ -635,11 +733,13 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
             controller.restoreSuggestInApp(currentPackage in settings.suggestInPackages)
         }
         lifecycleRegistry.currentState = Lifecycle.State.RESUMED
+        watchClipboard()
         noteWindowEvent("startInputView restarting=$restarting")
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
-        dictation.cancel()
+        stopClipboard()
+        detachDictation()
         super.onFinishInputView(finishingInput)
         if (lifecycleRegistry.currentState == Lifecycle.State.RESUMED) {
             lifecycleRegistry.currentState = Lifecycle.State.STARTED
@@ -653,6 +753,7 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
      */
     override fun onWindowShown() {
         super.onWindowShown()
+        watchClipboard()
         inputView?.apply {
             requestLayout()
             invalidate()
@@ -719,14 +820,16 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
     }
 
     override fun onFinishInput() {
-        dictation.cancel()
+        stopClipboard()
+        detachDictation()
         super.onFinishInput()
         controller.onFinishInput()
     }
 
     /** The keyboard went away: a macro stops with it, whatever it was waiting for, and the strip folds. */
     override fun onWindowHidden() {
-        dictation.cancel()
+        stopClipboard()
+        detachDictation()
         super.onWindowHidden()
         controller.stopMacro()
         controller.onKeyboardHidden()
@@ -736,14 +839,20 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
     /** The cursor moved, by us or by the user: the word under it decides the candidates. */
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        // Once an app ends composition or the user moves the cursor, never
+        // replace a different selection or append the entire transcript again.
+        if (composing && (candidatesStart < 0 || newSelStart != newSelEnd || newSelEnd != candidatesEnd)) {
+            detachDictation()
+        }
         controller.onSelectionChanged(oldSelStart, oldSelEnd, newSelStart, newSelEnd)
     }
 
     override fun onDestroy() {
+        stopClipboard()
         if (instance === this) instance = null
         lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
         store.clear()
-        dictation.cancel()
+        detachDictation()
         super.onDestroy()
     }
 
@@ -772,6 +881,14 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
 
     override fun toggleSettingsSheet() {
         controller.toggleSettingsSheet()
+    }
+
+    override fun toggleEmojiBalloon() {
+        controller.toggleEmojiBalloon()
+    }
+
+    override fun toggleEmoticonBalloon() {
+        controller.toggleEmoticonBalloon()
     }
 
     override fun openMacros() {
@@ -807,14 +924,76 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
         lifecycleScope.launch { prefs.setNumberRow(on) }
     }
 
+    override fun selectAll() {
+        controller.selectAll()
+    }
+
+    private val clips by lazy { getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager }
+    private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { refreshImage() }
+    private var watching = false
+    private var thumbnailJob: kotlinx.coroutines.Job? = null
+
+    private fun watchClipboard() {
+        if (!watching) clips.addPrimaryClipChangedListener(clipListener)
+        watching = true
+        refreshImage()
+    }
+
+    private fun stopClipboard() {
+        if (watching) clips.removePrimaryClipChangedListener(clipListener)
+        watching = false
+        thumbnailJob?.cancel()
+        controller.clipboardImage = null
+    }
+
+    private fun refreshImage() {
+        thumbnailJob?.cancel()
+        controller.clipboardImage = null
+        if (!watching || controller.passwordField || controller.terminalField ||
+            (currentInputEditorInfo?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0) return
+        thumbnailJob = lifecycleScope.launch {
+            val image = withContext(Dispatchers.IO) {
+                try { clips.image(preview = true)?.load(contentResolver) } catch (_: RuntimeException) { null }
+            }
+            controller.clipboardImage = image
+        }
+    }
+
     override fun pasteClipboard() {
-        controller.paste()
+        pasteClip(false)
+    }
+
+    override fun pasteImage() {
+        pasteClip(true)
+    }
+
+    private fun pasteClip(imageOnly: Boolean) {
+        val editor = currentInputConnection ?: return
+        val info = currentInputEditorInfo ?: return
+        try {
+            if (clips.primaryClipDescription?.hasMimeType("image/*") != true) {
+                if (!imageOnly) controller.paste()
+                return
+            }
+            val image = clips.image(preview = false)
+            if (imageOnly && image?.uri != controller.clipboardImage?.uri) return
+            if (image != null && !controller.passwordField && !controller.terminalField &&
+                controller.dictationState == DictationState.IDLE && image.paste(editor, info)) {
+                controller.clipboardImage = null
+                return
+            }
+        } catch (_: RuntimeException) {
+            // Clipboard permissions can expire between the preview and the tap.
+        }
+        android.widget.Toast.makeText(this, R.string.image_unavailable, android.widget.Toast.LENGTH_SHORT).show()
     }
 
     /** The clipboard's first item as text, for the paste button and a macro's paste block. */
     private fun clipboardText(): String? {
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        return clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
+        val clip = clipboard.primaryClip ?: return null
+        if (clip.itemCount == 0 || clip.description.hasMimeType("image/*")) return null
+        return clip.getItemAt(0).coerceToText(this)?.toString()
     }
 
     /** A macro's copy of the field; a sensitive one is hidden in Android's clipboard preview (13 and later). */
@@ -844,16 +1023,47 @@ class KeyboardService : InputMethodService(), LifecycleOwner, ViewModelStoreOwne
     }
 
     override fun hideKeyboard() {
-        requestHideSelf(0)
+        if (voiceEditor != null) {
+            hideAfterDictation = true
+            finishDictation()
+        } else {
+            detachDictation()
+            requestHideSelf(0)
+        }
     }
 
     override fun startVoiceInput() {
         if (!controller.showVoiceKey) return
         if (preferredVoiceKeyboard == null) {
-            if (!voiceModel.isFile || !micGranted) {
-                startActivity(Intent(this, VoiceSetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } else {
-                dictation.toggle()
+            if (controller.dictationState != DictationState.IDLE) {
+                finishDictation()
+                return
+            }
+            val editor = currentInputConnection ?: return
+            val info = currentInputEditorInfo ?: return
+            val model = voiceLanguage.resolve(controller.language.tag)
+            val request = VoiceRequest(model, liveDictation, developerTerms, vocabularyHelp)
+            controller.voiceLabel = model.label
+            controller.dictationState = DictationState.PREPARING
+            preparing = lifecycleScope.launch {
+                val valid = withContext(Dispatchers.IO) {
+                    try { modelFiles.verify(model) != null } catch (_: java.io.IOException) { false }
+                }
+                if (!controller.showVoiceKey || !isInputViewShown || editor !== currentInputConnection) {
+                    detachDictation()
+                    return@launch
+                }
+                if (!valid || !micGranted) {
+                    controller.dictationState = DictationState.IDLE
+                    startActivity(VoiceSetupActivity.intent(this@KeyboardService, model, needsFile = !valid)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    return@launch
+                }
+                voiceEditor = editor
+                showLive = request.live
+                inlineDraft = fieldKindOf(info.inputType) == FieldKind.TEXT &&
+                    editor.getSelectedText(0).isNullOrEmpty()
+                dictation.start(request)
             }
             return
         }
